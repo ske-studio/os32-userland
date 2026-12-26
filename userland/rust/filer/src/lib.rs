@@ -57,7 +57,7 @@ mod icons;
 mod model;
 
 use libos32gui::gapi::proto::{
-    GuiEvent, GUI_COLOR_DISABLED, GUI_COLOR_EDIT_BG, GUI_COLOR_FACE, GUI_COLOR_LIGHT,
+    GuiEvent, GUI_COLOR_EDIT_BG, GUI_COLOR_FACE, GUI_COLOR_LIGHT,
     GUI_COLOR_SEL_BG, GUI_COLOR_SEL_TEXT, GUI_COLOR_SHADOW, GUI_COLOR_TEXT, GUI_EV_BUTTON, GUI_EV_WHEEL,
     GUI_MODAL_INPUT, GUI_MODAL_OK, GUI_MODAL_RESULT_OK, GUI_MODAL_YES_NO,
 };
@@ -82,7 +82,7 @@ pub extern "C" fn main(_argc: i32, _argv: *const *const u8, api: *mut KernelAPI)
         Ok(a) => a,
         Err(e) => return e.code(),
     };
-    let _ = libos32gui::run(&mut app);
+    let _ = os32api::gui::stub::extra::run(&mut app);
     /* 念のため: 通常終了でも fd を残さない。 */
     app.shutdown();
     0
@@ -120,10 +120,6 @@ const COL_TYPE: i32 = 330;
 /// 名前欄に入る半角文字数 ((232-22-6)/8)。
 const NAME_CHARS: usize = 25;
 
-/* --- コンテキストメニュー (クライアント面内オーバレイ) --- */
-const MENU_W: i32 = 96;
-const MENU_ITEM_H: i32 = 16;
-const MENU_PAD: i32 = 2;
 const MENU_MAX: usize = 6;
 
 /// ダブルクリックとみなす間隔 (tick = 10ms)。
@@ -197,12 +193,7 @@ struct Filer {
     last_row: i32,
 
     /* コンテキストメニュー */
-    menu_open: bool,
-    menu_rect: Rect,
-    menu_items: [u8; MENU_MAX],
-    menu_dis: [bool; MENU_MAX],
-    menu_n: usize,
-    menu_sel: i32,
+    menu_id: u16,
 
     /* モーダルの状態機械 */
     pending: u8,
@@ -266,12 +257,7 @@ impl Filer {
             tree_click_y: 0,
             last_tick: 0,
             last_row: -1,
-            menu_open: false,
-            menu_rect: Rect::EMPTY,
-            menu_items: [0; MENU_MAX],
-            menu_dis: [false; MENU_MAX],
-            menu_n: 0,
-            menu_sel: 0,
+            menu_id: 0,
             pending: PEND_NONE,
             dialog: 0,
             target: [0; PATH_CAP],
@@ -709,8 +695,6 @@ impl Filer {
     /* ------------------------------------------------------------ */
 
     fn open_menu(&mut self, x: i32, y: i32, on_row: bool) {
-        self.menu_n = 0;
-        self.menu_sel = 0;
         let mut items: [u8; MENU_MAX] = [0; MENU_MAX];
         let mut dis: [bool; MENU_MAX] = [false; MENU_MAX];
         let mut n = 0usize;
@@ -769,44 +753,19 @@ impl Filer {
             n += 1;
         }
 
-        self.menu_items = items;
-        self.menu_dis = dis;
-        self.menu_n = n;
-
-        /* クライアント矩形の中へ clamp する。 */
-        let (cw, ch) = match self.win.as_ref() {
-            Some(w) => w.client_size(),
-            None => return,
-        };
-        let mw = MENU_W;
-        let mh = MENU_PAD * 2 + n as i32 * MENU_ITEM_H;
-        let mut mx = x;
-        let mut my = y;
-        if mx + mw > cw as i32 {
-            mx = cw as i32 - mw;
+        let mut entries = [os32api::gui::menu::Item::EMPTY; MENU_MAX];
+        for i in 0..n {
+            let label = item_label(items[i]);
+            entries[i].id = items[i];
+            entries[i].disabled = dis[i];
+            entries[i].label[..label.len()].copy_from_slice(label);
         }
-        if my + mh > ch as i32 {
-            my = ch as i32 - mh;
+        let id = os32api::gui::stub::extra::menu_open(self.win_id(), x, y, &entries[..n]);
+        if id < 0 {
+            self.error(tr(m::MENU), id);
+        } else {
+            self.menu_id = id as u16;
         }
-        if mx < 0 {
-            mx = 0;
-        }
-        if my < 0 {
-            my = 0;
-        }
-        self.menu_rect = Rect::new(mx as i16, my as i16, mw as i16, mh as i16);
-        self.menu_open = true;
-        self.repaint(self.menu_rect);
-    }
-
-    /// 閉じるときは下地を描き直す。
-    fn close_menu(&mut self) {
-        if !self.menu_open {
-            return;
-        }
-        self.menu_open = false;
-        self.repaint(self.menu_rect);
-        self.menu_rect = Rect::EMPTY;
     }
 
     fn invoke(&mut self, item: u8) {
@@ -1231,7 +1190,6 @@ impl App for Filer {
         self.swallow = false;
         self.cur_button = 0;
         if ev.kind == GUI_EV_WHEEL {
-            self.close_menu();
             let w = ev.wheel();
             let r = widget::rect(self.right_pad);
             if r.contains(w.x as i32, w.y as i32) {
@@ -1254,24 +1212,9 @@ impl App for Filer {
         self.cur_button = b.button;
         self.cur_x = x;
 
-        if self.menu_open {
-            /* メニューが開いている間は下のウィジェットに触らせない。 */
+        if self.menu_id != 0 {
             self.swallow = true;
             self.cur_button = 0;
-            if b.button != 1 {
-                return;
-            }
-            if self.menu_rect.contains(x, y) {
-                let k = (y - self.menu_rect.y as i32 - MENU_PAD) / MENU_ITEM_H;
-                let ok = k >= 0 && (k as usize) < self.menu_n && !self.menu_dis[k as usize];
-                let item = if ok { self.menu_items[k as usize] } else { 0 };
-                self.close_menu();
-                if ok {
-                    self.invoke(item);
-                }
-            } else {
-                self.close_menu();
-            }
             return;
         }
 
@@ -1330,7 +1273,7 @@ impl App for Filer {
             return;
         }
         self.tree_click = false;
-        if self.menu_open || self.swallow {
+        if self.menu_id != 0 || self.swallow {
             return;
         }
         if !self.tree_row_hit(self.tree_click_y) {
@@ -1351,7 +1294,7 @@ impl App for Filer {
         }
         /* このクリックはここで片付ける (`after_commit` の取りこぼし用の印を下ろす)。 */
         self.tree_click = false;
-        if self.swallow || self.menu_open || (self.active != PANE_TREE && self.cur_button == 0) {
+        if self.swallow || self.menu_id != 0 || (self.active != PANE_TREE && self.cur_button == 0) {
             /* メニュー操作 / 右ペイン操作の巻き添えは戻す。 */
             let _ = widget::list_set_selection(self.tree_lb, self.tree_sel);
             return;
@@ -1367,28 +1310,7 @@ impl App for Filer {
         if !down {
             return;
         }
-        if self.menu_open {
-            if scan == SCAN_ESC {
-                self.close_menu();
-            } else if scan == SCAN_UP {
-                if self.menu_sel > 0 {
-                    self.menu_sel -= 1;
-                    self.repaint(self.menu_rect);
-                }
-            } else if scan == SCAN_DOWN {
-                if (self.menu_sel as usize) + 1 < self.menu_n {
-                    self.menu_sel += 1;
-                    self.repaint(self.menu_rect);
-                }
-            } else if scan == SCAN_RETURN {
-                let k = self.menu_sel as usize;
-                let ok = k < self.menu_n && !self.menu_dis[k];
-                let item = if ok { self.menu_items[k] } else { 0 };
-                self.close_menu();
-                if ok {
-                    self.invoke(item);
-                }
-            }
+        if self.menu_id != 0 {
             return;
         }
 
@@ -1493,8 +1415,14 @@ impl App for Filer {
         }
     }
 
-    /// モーダルの完了。**必ず先に `modal_result` で consume** してから次を開く。
-    fn on_modal(&mut self, _ui: &mut Ui, dialog: u16, _result: i16) {
+    fn on_modal(&mut self, _ui: &mut Ui, dialog: u16, result: i16) {
+        if self.menu_id != 0 && dialog == self.menu_id {
+            self.menu_id = 0;
+            if result != 0 {
+                self.invoke(result as u8);
+            }
+            return;
+        }
         let mut val = [0u8; 256];
         let r = modal::modal_result(dialog, &mut val);
         let op = self.pending;
@@ -1605,14 +1533,11 @@ impl App for Filer {
     fn on_paint(&mut self, _ui: &mut Ui, _window: u32, surface: SurfaceId, _rect: Rect) {
         self.draw_right(surface);
         self.draw_path(surface);
-        if self.menu_open {
-            self.draw_menu(surface);
-        }
     }
 }
 
 /* ================================================================ */
-/*  描画 (右ペイン / パス行 / メニュー)                               */
+/*  描画 (右ペイン / パス行)                               */
 /* ================================================================ */
 
 impl Filer {
@@ -1730,38 +1655,6 @@ impl Filer {
         let max = (r.w as usize) / 8;
         let shown = fit(&buf[..n], max);
         text(surface, r.x as i32 + 2, r.y as i32 + 1, shown, style);
-    }
-
-    fn draw_menu(&self, surface: SurfaceId) {
-        let m = self.menu_rect;
-        if m.is_empty() {
-            return;
-        }
-        fill_rect(surface, m, Style::new(GUI_COLOR_TEXT, GUI_COLOR_FACE));
-        draw_rect(surface, m, Style::pen(GUI_COLOR_TEXT));
-        let mut k = 0usize;
-        while k < self.menu_n {
-            let y = m.y as i32 + MENU_PAD + (k as i32) * MENU_ITEM_H;
-            let sel = self.menu_sel == k as i32;
-            let fg = if self.menu_dis[k] {
-                GUI_COLOR_DISABLED
-            } else if sel {
-                GUI_COLOR_SEL_TEXT
-            } else {
-                GUI_COLOR_TEXT
-            };
-            let bg = if sel { GUI_COLOR_SEL_BG } else { GUI_COLOR_FACE };
-            let style = Style::new(fg, bg);
-            if sel {
-                fill_rect(
-                    surface,
-                    Rect::new(m.x + 1, y as i16, m.w - 2, MENU_ITEM_H as i16),
-                    style,
-                );
-            }
-            text(surface, m.x as i32 + 4, y, item_label(self.menu_items[k]), style);
-            k += 1;
-        }
     }
 }
 

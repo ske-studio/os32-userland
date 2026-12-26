@@ -923,6 +923,10 @@ msgstr "busy"
 
 #. max-cols: 64
 msgctxt "app:filer"
+msgid "menu"
+msgstr "Menu"
+
+msgctxt "app:filer"
 msgid "dialog"
 msgstr "Dialog"
 

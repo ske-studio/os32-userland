@@ -878,6 +878,10 @@ msgid "busy"
 msgstr "処理中です"
 
 msgctxt "app:filer"
+msgid "menu"
+msgstr "メニュー"
+
+msgctxt "app:filer"
 msgid "dialog"
 msgstr "ダイアログ"
 
