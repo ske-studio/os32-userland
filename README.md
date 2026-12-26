@@ -18,7 +18,7 @@ Cargo は更新時刻を見るので、SDK を替えたら外の木の `out/` �
 
 KAPI ABI の世代を上げる時だけ対応世代を更新する。関数の追加だけならそのまま組める。
 
-OS32_SDK は展開した対象 SDK のルート、CROSS_DIR は i386-elf、
+OS32_SDK は展開した対象 SDK のルート (この木の `sdk` には置かない。組む時にリンクを張る名前)、CROSS_DIR は i386-elf、
 PPC_CROSS_DIR は powerpc-elf のインストール先に設定する。
 
 ```sh

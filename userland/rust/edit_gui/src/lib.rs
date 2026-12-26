@@ -423,7 +423,7 @@ impl Editor {
         self.path_len = plen;
         self.top = 0;
         if doc().truncated != 0 {
-            /* [V4]: 捨てたことを黙らない。 */
+            /* 捨てたことを黙らない。 */
             self.message(tr(m::TOO_LARGE));
         }
         /* 次に開くときのために覚える (設定レジストリ)。 */
@@ -431,7 +431,7 @@ impl Editor {
         true
     }
 
-    /// 保存する。**書けなかったら理由を出す** (受入 E7 / [V4])。
+    /// 保存する。**書けなかったら理由を出す**。
     fn save_now(&mut self) {
         if self.path_len == 0 {
             self.ask_save_as();
@@ -534,7 +534,7 @@ impl Editor {
         self.win = None; /* Drop で WM へ DESTROY。ループは窓 0 枚で戻る */
     }
 
-    /// 閉じる要求。**保存していなければ確かめる** (受入 E6)。
+    /// 閉じる要求。**保存していなければ確かめる**。
     fn request_close(&mut self, ui: &mut Ui) {
         if !doc().dirty {
             ui.quit();
@@ -547,7 +547,7 @@ impl Editor {
     /*  Host Services (印刷とクリップボード)                   */
     /* ------------------------------------------------------------ */
 
-    /// キャレットのある**論理行**をホストのクリップボードへ (受入 E4)。
+    /// キャレットのある**論理行**をホストのクリップボードへ。
     fn clip_copy(&mut self) {
         let d = doc();
         let line = d.line(d.cy);
@@ -568,7 +568,7 @@ impl Editor {
         }
     }
 
-    /// ホストのクリップボードをキャレットへ貼る (受入 E4)。
+    /// ホストのクリップボードをキャレットへ貼る。
     fn clip_paste(&mut self) {
         let mut buf = [0u8; CLIP_CAP];
         match host::clip_get(&mut buf) {
@@ -592,10 +592,10 @@ impl Editor {
         }
     }
 
-    /// いま開いているファイルを印刷する (受入 E5)。
+    /// いま開いているファイルを印刷する。
     ///
     /// 保存前の本文はホストに無いので、**保存していない本文は印刷しない**。
-    /// 「印刷したつもりで古いものが出る」ほうが害が大きい ([V4])。
+    /// 「印刷したつもりで古いものが出る」ほうが害が大きい。
     fn print_now(&mut self) {
         if self.path_len == 0 {
             self.set_status(tr(m::SAVE_FIRST), b"");
@@ -785,7 +785,7 @@ impl App for Editor {
         }
         /* **フォーカスは持たずに聞く** (ジャンプ表 118)。自分で追っていたころは、
          * ボタンを押した後に編集面へ戻したことを知る口が無く、**文字は入るのに
-         * カーソルキーだけが死んだ** (穴 H13)。持たなければずれない。 */
+         * カーソルキーだけが死んだ**。持たなければずれない。 */
         if widget::focused_in(self.win_id()) == self.area && self.edit_key(scan) {
             self.refresh(None);
         }

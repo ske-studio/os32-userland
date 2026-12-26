@@ -26,7 +26,7 @@ pub const LINE_CAP: usize = 192;
 /// `fill_view` が返せる見える行の上限 (部品のプールと同じ)。
 pub const MAX_VIEW_ROWS: usize = 32;
 
-/* 読み込みの打ち切り理由 ([V4]: 黙って切らない)。 */
+/* 読み込みの打ち切り理由 (黙って切らない)。 */
 /// 行数が `MAX_LINES` を超えた。
 pub const TRUNC_LINES: u8 = 0x01;
 /// 1 行が `LINE_CAP` を超えた。
@@ -126,7 +126,7 @@ impl Doc {
     /// バイト列を行に割る。`\r\n` と `\n` の両方を区切りとして扱う。
     ///
     /// 入り切らなかったものは [`Doc::truncated`] に立てる。**捨てたことを
-    /// 黙らない** ([V4]) — 呼び手はこれを見て利用者に言う。
+    /// 黙らない** — 呼び手はこれを見て利用者に言う。
     pub fn load(&mut self, bytes: &[u8]) {
         self.reset();
         let mut i = 0usize;
@@ -173,7 +173,7 @@ impl Doc {
         self.lens[li] = len as u16;
         /* **末尾の改行は最後の行の終端**であって、空行を 1 本作るものではない。
          * 数えてしまうと `save_file` がその空行にも改行を書き、**開いて保存する
-         * たびにファイルが 1 バイト伸びる** (穴 H16、2026-09-18 に実測: 270 → 271)。
+         * たびにファイルが 1 バイト伸びる** (実測: 270 → 271)。
          * 空行が本当に末尾にある `"a\n\n"` は 2 行のまま残る (`len == 0` でも
          * その行の終端の改行は 1 つ前で数え終えている)。 */
         self.nlines = if len == 0 && li > 0 { li } else { li + 1 };
@@ -661,7 +661,7 @@ fn replace_open(path: &[u8], dst: &Stat, size: u32, tmp: &mut [u8]) -> Result<Op
 
 /// 本文を `path` (NUL 終端) へ書く。戻りは書いたバイト数か負のエラー。
 ///
-/// **書けなかったのに成功と答えない** ([V4] / 受入 E7)。open の失敗、
+/// **書けなかったのに成功と答えない**。open の失敗、
 /// 短い write、write の負、どれでも負を返す。
 pub fn save_file(doc: &Doc, path: &[u8]) -> i32 {
     let mut dst = Stat::default();

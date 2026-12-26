@@ -357,7 +357,7 @@ impl Filer {
     ///
     /// ペイン全面 (約 400x300 = 12 万画素) を毎回塗り直すと、1 打鍵の描画に
     /// 1.3 秒かかっていた。行 2 本なら 1/15 以下になる。
-    /// パス行は選択中の名前を出しているので必ず一緒に出し直す (差し戻し B)。
+    /// パス行は選択中の名前を出しているので必ず一緒に出し直す。
     fn repaint_sel(&self, old_sel: usize, old_top: usize) {
         let r = widget::rect(self.right_pad);
         if r.is_empty() {
