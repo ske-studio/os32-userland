@@ -411,6 +411,11 @@ msgstr "不明なエラー"
 
 #. max-cols: 80
 msgctxt "app:sort"
+msgid "limit"
+msgstr "sort: 入力が大きすぎます (最大 4096 行、65535 バイト)\n"
+
+#. max-cols: 80
+msgctxt "app:sort"
 msgid "missing"
 msgstr "sort: %s: ファイルがありません\n"
 

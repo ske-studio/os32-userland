@@ -411,6 +411,11 @@ msgstr "Unknown error"
 
 #. max-cols: 80
 msgctxt "app:sort"
+msgid "limit"
+msgstr "sort: input too large (max 4096 lines, 65535 bytes)\n"
+
+#. max-cols: 80
+msgctxt "app:sort"
 msgid "missing"
 msgstr "sort: %s: No such file\n"
 

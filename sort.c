@@ -53,7 +53,8 @@ static char buf[BUF_SIZE];
 static char *lines[MAX_LINES];
 static int line_count = 0;
 
-static void parse_lines(int len)
+/* 0 = 全部の行が入った / 1 = 行の表が足りない */
+static int parse_lines(int len)
 {
     int i;
     int start = 0;
@@ -67,10 +68,12 @@ static void parse_lines(int len)
         }
     }
     /* 最終行 (改行なし) */
-    if (start < len && line_count < MAX_LINES) {
+    if (start < len) {
+        if (line_count == MAX_LINES) return 1;
         buf[len] = '\0';
         lines[line_count++] = &buf[start];
     }
+    return 0;
 }
 
 /* シェルソート */
@@ -92,17 +95,11 @@ static void shell_sort(void)
 int main(int argc, char **argv, KernelAPI *kapi)
 {
     int i;
-    int sz = 0;
-    int has_file = 0;
+    int sz = 0, got, fd = 0, over;
+    char extra;
 
     api = kapi;
     if (kapi->sys_isatty(1)) os32_msg_bind("app:sort", kapi->mem_alloc, MSG_SORT_BUF_BYTES);
-
-    /* 引数なし: Usage表示して終了 (stdinブロック防止) */
-    if (argc < 2) {
-        printf("Usage: sort [-rn] FILE\n");
-        return 1;
-    }
 
     /* オプション解析 */
     for (i = 1; i < argc; i++) {
@@ -123,28 +120,32 @@ int main(int argc, char **argv, KernelAPI *kapi)
     /* ファイルまたはstdinから読み込み */
     for (i = 1; i < argc; i++) {
         if (argv[i][0] != '-') {
-            int fd = api->sys_open(argv[i], KAPI_O_RDONLY);
+            fd = api->sys_open(argv[i], KAPI_O_RDONLY);
             if (fd < 0) {
                 printf(os32_msg(M_MISSING), argv[i]);
                 return 1;
             }
-            sz = api->sys_read(fd, buf, BUF_SIZE - 1);
-            api->sys_close(fd);
-            has_file = 1;
             break;
         }
     }
 
-    if (!has_file) {
-        /* ファイル引数なし (argc<2でUsage終了済みだがオプションのみの場合) */
+    if (!fd && api->sys_isatty(0)) {      /* 鍵盤は待たない */
         printf("Usage: sort [-rn] FILE\n");
         return 1;
     }
+    while (sz < BUF_SIZE - 1 && (got = api->sys_read(fd, buf + sz, BUF_SIZE - 1 - sz)) > 0)
+        sz += got;
+    over = sz == BUF_SIZE - 1 && api->sys_read(fd, &extra, 1) > 0;
+    if (fd) api->sys_close(fd);
 
     /* データがなければ何もせず終了 */
     if (sz <= 0) return 0;
 
-    parse_lines(sz);
+    /* 入り切らない時は、一部だけを並べて出さない */
+    if (over || parse_lines(sz)) {
+        fputs(os32_msg(M_LIMIT), stderr);
+        return 1;
+    }
     shell_sort();
 
     for (i = 0; i < line_count; i++) {

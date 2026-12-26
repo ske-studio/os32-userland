@@ -30,7 +30,7 @@ static int head_file(const char *path, int max_lines)
     fd = api->sys_open(path, KAPI_O_RDONLY | KAPI_O_LARGEFILE);
     if (fd < 0) {
         printf(fd == OS32_ERR_OVERFLOW ? os32_msg(M_TOO_LARGE) : os32_msg(M_MISSING), path);
-        return fd == OS32_ERR_OVERFLOW;
+        return 1;
     }
     sz = api->sys_read(fd, buf, sizeof(buf));
     api->sys_close(fd);
