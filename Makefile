@@ -6,6 +6,12 @@ generation := $(shell cd "$(OS32_SDK)/bin" && python3 -B -c 'from os32_generatio
 ifneq ($(generation),6)
 $(error OS32_SDK must provide KAPI ABI generation 6)
 endif
+LIBS := libos32host.a libos32gfx2.a libos32msg.a
+IN_tar := lib/microtar/microtar.c
+CF_tar := -DMTAR_NO_STDIO -Ilib/microtar
+CF_microtar := $(CF_tar) -ffunction-sections -fdata-sections
+MK_imgview := --gfx
+MK_osriview := --gfx --cui-only
 include $(OS32_SDK)/command.mk
 
 UTIL_NAMES := $(filter-out $(COMMANDS),$(NAMES))
@@ -30,6 +36,6 @@ endif
 include utils.mk
 
 all: $(addsuffix .bin,$(UTIL_APPS))
-$(addsuffix .bin,$(UTIL_APPS)): %.bin: %.elf
+$(addsuffix .bin,$(UTIL_APPS)): %.bin: %.elf $(mkos32x)
 	$(prefix)objcopy -O binary $< $*.raw
 	python3 -B $(bin)/mkos32x.py $*.raw $@ --target $(OS32_TARGET) --elf $<

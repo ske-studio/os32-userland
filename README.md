@@ -1,6 +1,6 @@
 # OS32 userland
 
-OS32 のコマンドと man ページ。配布名は commands に記す。上流の出所・変更点は THIRD_PARTY.md、許諾原文は LICENSES/utils.txt と各ソースを参照。
+OS32 のコマンドと man ページ。配布名は commands に記す。上流の出所・変更点は THIRD_PARTY.md、許諾原文は LICENSES/utils.txt、lib/*/LICENSE と各ソースを参照。
 
 GNU Make、Python 3、対象の配布 SDK (KAPI ABI 世代 6) とクロスツールチェーンを用意する。
 SDK は [OS32 本体](https://github.com/ske-studio/os32-v3) で `make sdk` (出力 `build/sdk`)、
@@ -15,6 +15,8 @@ PPC_CROSS_DIR は powerpc-elf のインストール先に設定する。
 make OS32_TARGET=x86-pc98 OS32_SDK="$SDK_X86"
 make OS32_TARGET=ppc-powermac OS32_SDK="$SDK_PPC"
 ```
+
+文言には libos32msg.a と i18n/ を含む SDK が要る。命令固有の訳は assets/i18n/ の両 po に置き、common は SDK から取り込む。
 
 出力は out/ 以下の機種名別。cal [MONTH YEAR] は月のカレンダーを表示し、
 sleep SECONDS は指定秒数待つ。

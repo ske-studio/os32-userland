@@ -1,1 +1,1 @@
-cal sleep sha256sum md5sum cksum cmp tr cut uniq comm join paste fold expand unexpand split strings od tsort uuencode seq printf rev gzip gunzip nkf
+cal sleep sha256sum md5sum cksum cmp tr cut uniq comm join paste fold expand unexpand split strings od tsort uuencode seq printf rev gzip gunzip nkf df diff du find hclip hdate head ime imgconv imgview lpr man more osriview sort stat tail tar tee touch wc wget
