@@ -437,7 +437,7 @@ msgstr "tee: %s に書き込めません\n"
 #. max-cols: 80
 msgctxt "app:touch"
 msgid "create"
-msgstr "touch: '%s' を作成できません\n"
+msgstr "touch: '%1$s' を作成できません: %2$s\n"
 
 msgctxt "app:tail"
 msgid "read_failed"

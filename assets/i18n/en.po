@@ -437,7 +437,7 @@ msgstr "tee: write failed %s\n"
 #. max-cols: 80
 msgctxt "app:touch"
 msgid "create"
-msgstr "touch: cannot create '%s'\n"
+msgstr "touch: cannot create '%s': %s\n"
 
 msgctxt "app:tail"
 msgid "read_failed"

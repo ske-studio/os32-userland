@@ -7,7 +7,7 @@
 /* ======================================================================== */
 #include "os32api.h"
 #include "stat32.h"
-#include "msg/os32_msg.h"
+#include "msg/fs_error.h"
 #include "msg_touch.h"
 #include <stdio.h>
 
@@ -37,7 +37,7 @@ int main(int argc, char **argv, KernelAPI *api)
         {
             int fd = api->sys_open(argv[i], KAPI_O_WRONLY | KAPI_O_CREAT);
             if (fd < 0) {
-                printf(os32_msg(M_CREATE), argv[i]);
+                os32_msg_printf(M_CREATE, argv[i], fs_error_text(fd, os32_msg));
                 errors++;
             } else {
                 api->sys_close(fd);
