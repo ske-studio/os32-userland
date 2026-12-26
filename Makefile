@@ -7,6 +7,9 @@ generation := $(shell cd "$(OS32_SDK)/bin" && python3 -B -c 'from os32_generatio
 ifneq ($(generation),6)
 $(error OS32_SDK must provide KAPI ABI generation 6)
 endif
+ifeq ($(wildcard $(OS32_SDK)/rust/os32api/src/fe.rs),)
+$(error OS32_SDK is older than this tree: rebuild it with make sdk)
+endif
 LIBS := libos32host.a libos32gfx2.a libos32msg.a
 IN_tar := lib/microtar/microtar.c
 CF_tar := -DMTAR_NO_STDIO -Ilib/microtar

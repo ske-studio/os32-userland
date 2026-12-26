@@ -600,39 +600,25 @@ pub(super) fn stat(path: &[u8], out: &mut Stat) -> i32 {
 const S_IFREG: u16 = 0x8000;
 const OS32_ERR_NOSPC: i32 = -4;
 
-#[repr(C)]
-struct FsInfo {
-    size: u32,
-    block_size: u32,
-    total_blocks: u32,
-    free_blocks: u32,
-    dev: [u8; 16],
-    prefix: [u8; MAX_PATH],
-}
+use os32api::fe::{self, FsInfo};
 
 /// Ok(None) は従来の直接上書き。
 fn replace_open(path: &[u8], dst: &Stat, size: u32, tmp: &mut [u8]) -> Result<Option<i32>, i32> {
     if dst.st_mode & S_IFMT != S_IFREG {
         return Ok(None);
     }
-    let mut info: FsInfo = unsafe { core::mem::zeroed() };
+    let mut info = FsInfo::ZERO;
     let api = unsafe { os32api::api() };
-    let rc = unsafe {
+    // On failure the capacity stays unknown (zero).
+    unsafe {
         (api.sys_fs_info)(path.as_ptr(), 0, (&mut info as *mut FsInfo).cast(),
                           core::mem::size_of::<FsInfo>() as u32)
     };
-    if rc >= 0 && info.total_blocks != 0 {
-        let need = size.div_ceil(info.block_size);
-        let old = dst.st_size_lo.div_ceil(info.block_size);
-        let cost = need + need / 256 + 2;
-        if cost > info.free_blocks {
-            if need <= old || cost - info.free_blocks <= old {
-                return Ok(None);
-            }
-            return Err(OS32_ERR_NOSPC);
-        }
+    let plan = fe::replace_plan(dst, &info, size as u64);
+    if plan == fe::REPLACE_REFUSE {
+        return Err(OS32_ERR_NOSPC);
     }
-    if dst.st_nlink >= 2 {
+    if plan == fe::REPLACE_DIRECT {
         return Ok(None);
     }
 

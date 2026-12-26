@@ -352,12 +352,7 @@ pub fn basename_off(path: &[u8]) -> usize {
 
 /// `name` が `.bin` で終わるか (起動できる候補)。
 pub fn is_bin(name: &[u8]) -> bool {
-    let n = cstr_len(name);
-    n > 4
-        && name[n - 4] == b'.'
-        && name[n - 3] == b'b'
-        && name[n - 2] == b'i'
-        && name[n - 1] == b'n'
+    fe::is_program(name)
 }
 
 /* ================================================================ */
@@ -745,15 +740,7 @@ fn sort_tmp() {
 const S_IFREG: u16 = 0x8000;
 const OS32_ERR_NOSPC: i32 = -4;
 
-#[repr(C)]
-struct FsInfo {
-    size: u32,
-    block_size: u32,
-    total_blocks: u32,
-    free_blocks: u32,
-    dev: [u8; 16],
-    prefix: [u8; PATH_CAP],
-}
+use os32api::fe::{self, FsInfo};
 
 fn fs_info(path: &[u8], info: &mut FsInfo) -> bool {
     let api = unsafe { os32api::api() };
@@ -769,22 +756,11 @@ fn replace_open(path: &[u8], dst: &Stat, size: u64, info: &FsInfo, tmp: &mut [u8
         return Ok(None);
     }
     let api = unsafe { os32api::api() };
-    if info.total_blocks != 0 {
-        // Same estimate as cmd_file.c. FAT has no inode, ramfs no tables.
-        let mut cost = size.div_ceil(info.block_size as u64);
-        if dst.st_ino != 0 && !info.dev.starts_with(b"rd") {
-            let a = (info.block_size / 4) as u64;
-            cost += cost / a + cost / (a * a) + 3;
-        }
-        if cost > info.free_blocks as u64 {
-            let old = dst.st_blocks / (info.block_size / 512);
-            if cost <= info.free_blocks as u64 + old as u64 {
-                return Ok(None);
-            }
-            return Err(OS32_ERR_NOSPC);
-        }
+    let plan = fe::replace_plan(dst, info, size);
+    if plan == fe::REPLACE_REFUSE {
+        return Err(OS32_ERR_NOSPC);
     }
-    if dst.st_nlink >= 2 {
+    if plan == fe::REPLACE_DIRECT {
         return Ok(None);
     }
 
@@ -875,7 +851,7 @@ impl CopyJob {
             close(sfd);
             return rc;
         }
-        let mut info: FsInfo = unsafe { core::mem::zeroed() };
+        let mut info = FsInfo::ZERO;
         let mut large = self.expected > SMALL_CHUNK as u64
             && fs_info(src, &mut info) && !info.dev.starts_with(b"fd");
         let hd = if fs_info(dst, &mut info) {
