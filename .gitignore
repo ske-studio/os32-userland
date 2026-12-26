@@ -1,1 +1,3 @@
 /out/
+/sdk
+/userland/rust/libos32gui_stub

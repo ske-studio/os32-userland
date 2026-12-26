@@ -1,5 +1,6 @@
 OS32_TARGET ?= x86-pc98
 OUT ?= out/$(OS32_TARGET)
+RUST_APPS := $(file <apps)
 NAMES := $(file <commands)
 COMMANDS := $(filter $(basename $(wildcard *.c)),$(NAMES))
 generation := $(shell cd "$(OS32_SDK)/bin" && python3 -B -c 'from os32_generations import OS32_KAPI_ABI_GENERATION; print(OS32_KAPI_ABI_GENERATION)')
