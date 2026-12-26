@@ -921,11 +921,11 @@ msgctxt "app:filer"
 msgid "busy"
 msgstr "busy"
 
-#. max-cols: 64
 msgctxt "app:filer"
 msgid "menu"
 msgstr "Menu"
 
+#. max-cols: 64
 msgctxt "app:filer"
 msgid "dialog"
 msgstr "Dialog"
