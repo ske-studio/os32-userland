@@ -1,0 +1,20 @@
+# OS32 userland
+
+OS32 の cal と sleep、および man ページ。OS32 の MIT ライセンスのコマンドと説明書から移植した。
+
+GNU Make、Python 3、対象の配布 SDK (KAPI ABI 世代 6) とクロスツールチェーンを用意する。
+SDK は [OS32 本体](https://github.com/ske-studio/os32-v3) で `make sdk` (出力 `build/sdk`)、
+PowerMac 用は `make ARCH=ppc PLATFORM=powermac sdk` (出力 `build/sdk-ppc`) で作る。
+
+KAPI ABI の世代を上げる時だけ対応世代を更新する。関数の追加だけならそのまま組める。
+
+OS32_SDK は展開した対象 SDK のルート、CROSS_DIR は i386-elf、
+PPC_CROSS_DIR は powerpc-elf のインストール先に設定する。
+
+```sh
+make OS32_TARGET=x86-pc98 OS32_SDK="$SDK_X86"
+make OS32_TARGET=ppc-powermac OS32_SDK="$SDK_PPC"
+```
+
+出力は out/ 以下の機種名別。cal [MONTH YEAR] は月のカレンダーを表示し、
+sleep SECONDS は指定秒数待つ。
