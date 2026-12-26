@@ -1,6 +1,6 @@
 # OS32 userland
 
-OS32 の cal と sleep、および man ページ。OS32 の MIT ライセンスのコマンドと説明書から移植した。
+OS32 のコマンドと man ページ。配布名は commands に記す。上流の出所・変更点は THIRD_PARTY.md、許諾原文は LICENSES/utils.txt と各ソースを参照。
 
 GNU Make、Python 3、対象の配布 SDK (KAPI ABI 世代 6) とクロスツールチェーンを用意する。
 SDK は [OS32 本体](https://github.com/ske-studio/os32-v3) で `make sdk` (出力 `build/sdk`)、
