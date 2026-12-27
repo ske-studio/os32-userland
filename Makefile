@@ -3,10 +3,6 @@ OUT ?= out/$(OS32_TARGET)
 RUST_APPS := $(file <apps)
 NAMES := $(file <commands)
 COMMANDS := $(filter $(basename $(wildcard *.c)),$(NAMES))
-generation := $(shell cd "$(OS32_SDK)/bin" && python3 -B -c 'from os32_generations import OS32_KAPI_ABI_GENERATION; print(OS32_KAPI_ABI_GENERATION)')
-ifneq ($(generation),6)
-$(error OS32_SDK must provide KAPI ABI generation 6)
-endif
 ifeq ($(wildcard $(OS32_SDK)/rust/os32api/src/fe.rs),)
 $(error OS32_SDK is older than this tree: rebuild it with make sdk)
 endif

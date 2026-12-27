@@ -2,7 +2,7 @@
 
 OS32 のコマンドと man ページ、GUI アプリ。コマンド名は commands、GUI アプリ名は apps に記す。上流の出所・変更点は THIRD_PARTY.md、許諾原文は LICENSES/utils.txt、lib/*/LICENSE と各ソースを参照。
 
-GNU Make、Python 3、対象の配布 SDK (KAPI ABI 世代 6) とクロスツールチェーンを用意する。
+GNU Make、Python 3、対象の配布 SDK とクロスツールチェーンを用意する。
 SDK は [OS32 本体](https://github.com/ske-studio/os32-v3) で `make sdk` (出力 `build/sdk`)、
 PowerMac 用は `make ARCH=ppc PLATFORM=powermac sdk` (出力 `build/sdk-ppc`) で作る。
 
