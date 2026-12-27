@@ -13,7 +13,7 @@ $(UTIL_OBJ)/lib/sbase/uuencode.o: private UTIL_FLAGS += -include userland/cmds/u
 $(UTIL_OBJ)/lib/nkf/%.o: private UTIL_FLAGS += -include userland/cmds/utils/nkf.h
 $(UTIL_OBJ)/lib/zlib/%.o: private UTIL_FLAGS += -Ilib/zlib -DHAVE_UNISTD_H
 $(UTIL_OBJ)/lib/zlib/gzwrite.o: private UTIL_FLAGS += -include userland/cmds/utils/zlib.h
-$(UTIL_OBJECTS): $(UTIL_OBJ)/%.o: %.c utils.mk Makefile $(OS32_SDK)/command.mk
+$(UTIL_OBJECTS): $(UTIL_OBJ)/%.o: %.c utils.mk Makefile $(sdk_rules)
 	@mkdir -p $(@D)
 	$(CC) $(UTIL_CFLAGS) $(UTIL_FLAGS) -c $< -o $@
 -include $(UTIL_OBJECTS:.o=.d)
@@ -27,5 +27,5 @@ $(UTIL_DEST)/gunzip.elf: $(UTIL_OBJ)/userland/cmds/utils/gunzip.o
 $(UTIL_DEST)/gzip.elf $(UTIL_DEST)/gunzip.elf: $(UTIL_OBJ)/lib/zlib/test/minigzip.o $(addprefix $(UTIL_OBJ)/,$(UTIL_ZLIB:.c=.o))
 $(UTIL_DEST)/nkf.elf: $(UTIL_OBJ)/lib/nkf/nkf.o $(UTIL_OBJ)/lib/nkf/utf8tbl.o
 $(UTIL_DEST)/seq.elf $(UTIL_DEST)/printf.elf: private UTIL_FLOAT := -u _printf_float
-$(addsuffix .elf,$(UTIL_APPS)): $(UTIL_CRT) $(call sdk_value,SDK_TARGET_APP_LINK) $(nano)
+$(addsuffix .elf,$(UTIL_APPS)): $(UTIL_CRT) $(call sdk_value,SDK_TARGET_APP_LINK) $(sdk_rules) $(nano)
 	$(UTIL_LINK) $(UTIL_WRAP) $(UTIL_FLOAT) -o $@ $(UTIL_CRT) $(filter $(UTIL_OBJ)/%.o,$^) $(UTIL_LIBS)
