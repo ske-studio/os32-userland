@@ -26,13 +26,8 @@ UTIL_LINK = python3 -B $(bin)/link_guard.py --target $(OS32_TARGET) --ar $(prefi
     -m $(call sdk_value,SDK_TARGET_ELF_EMULATION) -T $(call sdk_value,SDK_TARGET_APP_LINK) \
     $(link) --gc-sections -L$(dir $(shell $(cc) -print-file-name=libc.a)) \
     -L$(dir $(shell $(cc) -print-libgcc-file-name))
-UTIL_CRT := $(call sdk_value,SDK_TARGET_CRT_USER) $(extra)
-UTIL_LIBS := -lc -lgcc
-ifeq ($(OS32_TARGET),ppc-powermac)
-UTIL_LIBS := $(nano) $(UTIL_LIBS)
-else
-UTIL_CRT += $(nano)
-endif
+UTIL_CRT := $(call sdk_value,SDK_TARGET_CRT_USER)
+UTIL_LIBS := $(call group) -lc -lgcc
 include utils.mk
 
 all: $(addsuffix .bin,$(UTIL_APPS))
