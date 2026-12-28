@@ -2,6 +2,7 @@ OS32_TARGET ?= x86-pc98
 OUT ?= out/$(OS32_TARGET)
 RUST_APPS := $(file <apps)
 NAMES := $(file <commands)
+SHARED ?= $(NAMES)
 COMMANDS := $(filter $(basename $(wildcard *.c)),$(NAMES))
 ifeq ($(wildcard $(OS32_SDK)/rust/os32api/src/fe.rs),)
 $(error OS32_SDK is older than this tree: rebuild it with make sdk)
