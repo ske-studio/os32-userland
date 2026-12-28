@@ -27,5 +27,6 @@ $(UTIL_DEST)/gunzip.elf: $(UTIL_OBJ)/userland/cmds/utils/gunzip.o
 $(UTIL_DEST)/gzip.elf $(UTIL_DEST)/gunzip.elf: $(UTIL_OBJ)/lib/zlib/test/minigzip.o $(addprefix $(UTIL_OBJ)/,$(UTIL_ZLIB:.c=.o))
 $(UTIL_DEST)/nkf.elf: $(UTIL_OBJ)/lib/nkf/nkf.o $(UTIL_OBJ)/lib/nkf/utf8tbl.o
 $(UTIL_DEST)/seq.elf $(UTIL_DEST)/printf.elf: private UTIL_FLOAT := -u _printf_float
-$(addsuffix .elf,$(UTIL_APPS)): $(UTIL_CRT) $(call sdk_value,SDK_TARGET_APP_LINK) $(sdk_rules) $(nano)
-	$(UTIL_LINK) $(UTIL_WRAP) $(UTIL_FLOAT) -o $@ $(UTIL_CRT) $(filter $(UTIL_OBJ)/%.o,$^) $(UTIL_LIBS)
+$(foreach name,$(UTIL_NAMES),$(eval $(UTIL_DEST)/$(name).elf: $(call cmd_crt,$(name)) $(call cmd_nano,$(name))))
+$(addsuffix .elf,$(UTIL_APPS)): $(UTIL_DEST)/%.elf: $(call sdk_value,SDK_TARGET_APP_LINK) $(sdk_rules)
+	$(UTIL_LINK) $(UTIL_WRAP) $(if $(call cmd_nano,$*),$(UTIL_FLOAT)) -o $@ $(UTIL_CRT) $(filter $(UTIL_OBJ)/%.o,$^) $(UTIL_LIBS)
