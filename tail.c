@@ -30,7 +30,7 @@ static int find_start(int len, int last, int *lines)
 
 static void output(int start, int end)
 {
-    for (int i = start; i < end; i++) putchar(buf[i]);
+    fwrite(buf + start, 1, end - start, stdout);
 }
 
 static int seek_to(int fd, unsigned long long pos)
