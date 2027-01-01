@@ -13,37 +13,30 @@
 
 static KernelAPI *api;
 
-static void head_buffer(const char *buf, int len, int max_lines)
-{
-    int i, line_count = 0;
-    for (i = 0; i < len && line_count < max_lines; i++) {
-        putchar(buf[i]);
-        if (buf[i] == '\n') line_count++;
-    }
-}
-
-static int head_file(const char *path, int max_lines)
+static int head_file(const char *path, int lines)
 {
     static char buf[65536];
-    int fd, sz;
-
-    fd = api->sys_open(path, KAPI_O_RDONLY | KAPI_O_LARGEFILE);
+    int fd = path ? api->sys_open(path, KAPI_O_RDONLY | KAPI_O_LARGEFILE) : 0;
     if (fd < 0) {
         printf(fd == OS32_ERR_OVERFLOW ? os32_msg(M_TOO_LARGE) : os32_msg(M_MISSING), path);
         return 1;
     }
-    sz = api->sys_read(fd, buf, sizeof(buf));
-    api->sys_close(fd);
-    if (sz > 0) head_buffer(buf, sz, max_lines);
-    return 0;
-}
-
-static void head_stdin(int max_lines)
-{
-    static char buf[65536];
-    int sz;
-    sz = api->sys_read(0, buf, sizeof(buf));
-    if (sz > 0) head_buffer(buf, sz, max_lines);
+    int n = 0;
+    while (lines > 0 && (n = api->sys_read(fd, buf, sizeof(buf))) > 0) {
+        char *p = buf, *end = buf + n;
+        while (lines > 0 && p < end) {
+            char *nl = memchr(p, '\n', end - p);
+            p = nl ? nl + 1 : end;
+            if (nl) lines--;
+        }
+        fwrite(buf, 1, p - buf, stdout);
+        /* The keyboard has no end of input: take the one line. */
+        if (!path && api->sys_isatty(0)) break;
+    }
+    if (path) api->sys_close(fd);
+    if (n >= 0) return 0;
+    printf(os32_msg(M_READ_FAILED), path ? path : "(stdin)");
+    return 1;
 }
 
 int main(int argc, char **argv, KernelAPI *kapi)
@@ -70,7 +63,7 @@ int main(int argc, char **argv, KernelAPI *kapi)
     }
 
     if (file_start >= argc) {
-        head_stdin(max_lines);
+        status = head_file(NULL, max_lines);
     } else {
         for (i = file_start; i < argc; i++) {
             if (argc - file_start > 1) printf("==> %s <==\n", argv[i]);

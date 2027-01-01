@@ -66,6 +66,10 @@ msgctxt "app:head"
 msgid "too_large"
 msgstr "head: %s: ファイルが大きすぎます\n"
 
+msgctxt "app:head"
+msgid "read_failed"
+msgstr "head: %s: 読み取りに失敗しました\n"
+
 #. max-cols: 80
 msgctxt "app:head"
 msgid "missing"

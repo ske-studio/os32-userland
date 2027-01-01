@@ -66,6 +66,10 @@ msgctxt "app:head"
 msgid "too_large"
 msgstr "head: %s: file too large\n"
 
+msgctxt "app:head"
+msgid "read_failed"
+msgstr "head: %s: read failed\n"
+
 #. max-cols: 80
 msgctxt "app:head"
 msgid "missing"
