@@ -78,7 +78,6 @@ static int read_input(int fd, const char *name)
         *nl = '\0';
         p = nl + 1;
     }
-    if (!lines[line_count - 1][0]) line_count--;
     return 0;
 }
 
