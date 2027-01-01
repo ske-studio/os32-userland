@@ -13,16 +13,12 @@
 #include "msg_more.h"
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static KernelAPI *api;
 
-/* 入力バッファ */
-static char buf[65536];
-
-/* 行ポインタテーブル (各行の先頭位置) */
-#define MAX_LINES 4096
-static const char *lines[MAX_LINES];
-static int line_count = 0;
+static const char **lines;
+static int line_count;
 
 /* 検索パターン */
 static char search_pattern[64];
@@ -31,31 +27,59 @@ static int search_active = 0;
 /* コンソールサイズ */
 static int con_w, con_h, page_lines;
 
-/* バッファを行に分割 */
-static void split_lines(char *data, int len)
+static int read_input(int fd, const char *name)
 {
-    int i;
+    int len = 0, capacity = 0;
+    char *buf = NULL;
 
-    line_count = 0;
-    if (len <= 0) return;
-
-    lines[line_count++] = data;
-
-    for (i = 0; i < len && line_count < MAX_LINES; i++) {
-        if (data[i] == '\n') {
-            data[i] = '\0';
-            if (i + 1 < len) {
-                lines[line_count++] = &data[i + 1];
+    for (;;) {
+        if (len == capacity) {
+            capacity = capacity ? capacity * 2 : 65536;
+            char *next = realloc(buf, capacity + 1);
+            if (!next) {
+                printf(os32_msg(M_NO_MEMORY), name);
+                return 1;
             }
-        } else if (data[i] == '\r') {
-            data[i] = '\0';
+            buf = next;
         }
+        int n = api->sys_read(fd, buf + len, capacity - len);
+        if (n < 0) {
+            printf(os32_msg(M_READ_FAILED), name);
+            return 1;
+        }
+        if (!n) break;
+        len += n;
+    }
+    if (!len) return 0;
+    buf[len] = '\0';
+
+    /* 改行を数え、末尾に改行のない行も入る表を一度で取る。 */
+    char *end = buf + len;
+    int count = 1;
+    char *p = buf;
+    while ((p = memchr(p, '\n', end - p)) != NULL) {
+        count++;
+        p++;
+    }
+    lines = malloc(count * sizeof(*lines));
+    if (!lines) {
+        printf(os32_msg(M_NO_MEMORY), name);
+        return 1;
     }
 
-    /* 末尾が空行の場合は除去 */
-    if (line_count > 0 && lines[line_count - 1][0] == '\0') {
-        line_count--;
+    p = buf;
+    while (p < end) {
+        lines[line_count++] = p;
+        char *nl = memchr(p, '\n', end - p);
+        if (!nl) nl = end;
+        char *cr = memchr(p, '\r', nl - p);
+        if (cr) *cr = '\0';
+        if (nl == end) break;
+        *nl = '\0';
+        p = nl + 1;
     }
+    if (!lines[line_count - 1][0]) line_count--;
+    return 0;
 }
 
 /* 1行を表示 (コンソール幅でクリップ) */
@@ -74,7 +98,7 @@ static void show_prompt(int current_line, int total_lines)
 {
     int pct;
     if (total_lines > 0) {
-        pct = (current_line * 100) / total_lines;
+        pct = (current_line * 100LL) / total_lines;
         if (pct > 100) pct = 100;
     } else {
         pct = 100;
@@ -182,55 +206,26 @@ static void read_search_pattern(void)
 
 int main(int argc, char **argv, KernelAPI *kapi)
 {
-    int sz = 0;
     int current_line;
     int ch;
 
     api = kapi;
     if (kapi->sys_isatty(1)) os32_msg_bind("app:more", kapi->mem_alloc, MSG_MORE_BUF_BYTES);
 
-    /* コンソールサイズ取得 */
-    api->console_get_size(&con_w, &con_h);
-    if (con_h < 5) con_h = 25;
-    if (con_w < 20) con_w = 80;
-    page_lines = con_h - 2; /* ステータス行 + 余白分 */
-
-    if (argc >= 2) {
-        /* ファイルから読み込み */
-        int fd = api->sys_open(argv[1], KAPI_O_RDONLY);
-        if (fd < 0) {
-            printf(os32_msg(M_MISSING), argv[1]);
-            return 1;
-        }
-        /* ループで読み切り */
-        while (sz < (int)(sizeof(buf) - 1)) {
-            int r = api->sys_read(fd, buf + sz, sizeof(buf) - 1 - sz);
-            if (r <= 0) break;
-            sz += r;
-        }
-        api->sys_close(fd);
-    } else {
-        /* stdin から読み込み (パイプ入力) */
-        if (api->sys_isatty(0)) {
-            printf("Usage: more [FILE]\n");
-            printf("       cmd | more\n");
-            return 1;
-        }
-        /* ループで読み切り */
-        while (sz < (int)(sizeof(buf) - 1)) {
-            int r = api->sys_read(0, buf + sz, sizeof(buf) - 1 - sz);
-            if (r <= 0) break;
-            sz += r;
-        }
+    const char *path = argc >= 2 ? argv[1] : NULL;
+    if (!path && api->sys_isatty(0)) {
+        printf("Usage: more [FILE]\n");
+        printf("       cmd | more\n");
+        return 1;
     }
-
-    if (sz <= 0) return 0;
-    buf[sz] = '\0';
-
-    /* 行に分割 */
-    split_lines(buf, sz);
-
-    if (line_count == 0) return 0;
+    int fd = path ? api->sys_open(path, KAPI_O_RDONLY | KAPI_O_LARGEFILE) : 0;
+    if (fd < 0) {
+        printf(fd == OS32_ERR_OVERFLOW ? os32_msg(M_TOO_LARGE) : os32_msg(M_MISSING), path);
+        return 1;
+    }
+    int status = read_input(fd, path ? path : "(stdin)");
+    if (path) api->sys_close(fd);
+    if (status || !line_count) return status;
 
     /* stdoutが端末でない場合はそのまま全部出力 (more | grep 等) */
     if (!api->sys_isatty(1)) {
@@ -240,6 +235,12 @@ int main(int argc, char **argv, KernelAPI *kapi)
         }
         return 0;
     }
+
+    /* コンソールサイズ取得 */
+    api->console_get_size(&con_w, &con_h);
+    if (con_h < 5) con_h = 25;
+    if (con_w < 20) con_w = 80;
+    page_lines = con_h - 2; /* ステータス行 + 余白分 */
 
     /* 初期化 */
     search_pattern[0] = '\0';

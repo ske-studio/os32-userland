@@ -315,6 +315,18 @@ msgctxt "app:man"
 msgid "missing"
 msgstr "No manual entry for %s\n"
 
+msgctxt "app:more"
+msgid "too_large"
+msgstr "more: %s: file too large\n"
+
+msgctxt "app:more"
+msgid "read_failed"
+msgstr "more: %s: read failed\n"
+
+msgctxt "app:more"
+msgid "no_memory"
+msgstr "more: %s: out of memory\n"
+
 #. max-cols: 80
 msgctxt "app:more"
 msgid "missing"

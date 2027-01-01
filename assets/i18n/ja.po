@@ -315,6 +315,18 @@ msgctxt "app:man"
 msgid "missing"
 msgstr "%s のマニュアルがありません\n"
 
+msgctxt "app:more"
+msgid "too_large"
+msgstr "more: %s: ファイルが大きすぎます\n"
+
+msgctxt "app:more"
+msgid "read_failed"
+msgstr "more: %s: 読み取りに失敗しました\n"
+
+msgctxt "app:more"
+msgid "no_memory"
+msgstr "more: %s: メモリが足りません\n"
+
 #. max-cols: 80
 msgctxt "app:more"
 msgid "missing"
