@@ -2,7 +2,7 @@ OS32_TARGET ?= x86-pc98
 OUT ?= out/$(OS32_TARGET)
 RUST_APPS := $(file <apps)
 NAMES := $(file <commands)
-SHARED ?= $(NAMES)
+SHARED ?= $(filter-out mplay,$(NAMES))
 COMMANDS := $(filter $(basename $(wildcard *.c)),$(NAMES))
 ifeq ($(wildcard $(OS32_SDK)/rust/os32api/src/fe.rs),)
 $(error OS32_SDK is older than this tree: rebuild it with make sdk)
@@ -13,6 +13,7 @@ CF_tar := -DMTAR_NO_STDIO -Ilib/microtar
 CF_microtar := $(CF_tar) -ffunction-sections -fdata-sections
 MK_imgview := --gfx
 MK_osriview := --gfx --cui-only
+MK_mplay := --api 130 --heap 524288 --gfx
 include $(OS32_SDK)/command.mk
 
 UTIL_NAMES := $(filter-out $(COMMANDS),$(NAMES))
@@ -28,10 +29,10 @@ UTIL_LINK = python3 -B $(bin)/link_guard.py --target $(OS32_TARGET) --ar $(prefi
     $(link) --gc-sections -L$(dir $(shell $(cc) -print-file-name=libc.a)) \
     -L$(dir $(shell $(cc) -print-libgcc-file-name))
 UTIL_CRT = $(call cmd_crt,$*)
-UTIL_LIBS = $(call group,,$*) -lc -lgcc
+UTIL_LIBS = $(call group,$(UTIL_ARCHIVES),$*) -lc -lgcc
 include utils.mk
 
 all: $(addsuffix .bin,$(UTIL_APPS))
 $(addsuffix .bin,$(UTIL_APPS)): %.bin: %.elf $(mkos32x)
 	$(prefix)objcopy -O binary $< $*.raw
-	python3 -B $(bin)/mkos32x.py $*.raw $@ --target $(OS32_TARGET) --elf $<
+	python3 -B $(bin)/mkos32x.py $*.raw $@ --target $(OS32_TARGET) --elf $< $(MK_$(notdir $*))

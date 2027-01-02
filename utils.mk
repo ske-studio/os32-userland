@@ -4,6 +4,28 @@ UTIL_ZLIB := $(wildcard lib/zlib/*.c)
 UTIL_OBJ := $(UTIL_DEST)/utils
 UTIL_FLAGS := -I. -Os -ffunction-sections -fdata-sections -MMD -MP
 UTIL_SRC := $(UTIL_SBASE) $(UTIL_ZLIB) $(wildcard lib/nkf/*.c) lib/zlib/test/minigzip.c userland/cmds/utils/gunzip.c $(addprefix lib/sbase/,$(addsuffix .c,$(SBASE_NAMES)))
+MEDIA_PATENT ?= 0
+MEDIA_CMD := $(wildcard userland/cmds/mplay/*.c)
+MEDIA_CORE := $(wildcard userland/lib/media/*.c)
+MEDIA_AC3 := $(wildcard lib/media/ac3/*.c)
+MEDIA_CODEC := $(MEDIA_AC3) $(wildcard lib/media/tremor/*.c lib/media/ogg/*.c)
+MEDIA_EGG := lib/media/nestegg/src/nestegg.c
+media_obj = $(patsubst %.c,$(UTIL_OBJ)/%.o,$(1))
+ifeq ($(MEDIA_PATENT),1)
+MEDIA_PAT := $(wildcard userland/lib/media/patent/*.c)
+MEDIA_CODEC += $(wildcard lib/media/aacdec/*.c lib/media/h264bsd/*.c)
+$(UTIL_OBJ)/userland/lib/media/formats.o: private UTIL_FLAGS += -DMEDIA_PATENT=1
+endif
+MPLAY_SRC := $(MEDIA_CMD) $(MEDIA_CORE) $(MEDIA_PAT) $(MEDIA_CODEC) $(MEDIA_EGG)
+UTIL_SRC += $(MPLAY_SRC)
+MEDIA_INC := $(addprefix -I,userland/lib/media $(addprefix lib/media/,pl_mpeg minimp3 ogg tremor nestegg/include ac3 aacdec h264bsd))
+$(call media_obj,$(MEDIA_CMD)): private UTIL_FLAGS += -fcommon -Wall -Iuserland/lib/media -I$(OUT)/gen/i18n
+$(call media_obj,$(MEDIA_CORE) $(MEDIA_PAT)): private UTIL_FLAGS += -O2 -Wall $(MEDIA_INC)
+$(call media_obj,$(MEDIA_CODEC)): private UTIL_FLAGS += -O2 -DHAVE_ALLOCA_H -Ilib/media/ogg -Ilib/media/tremor
+$(call media_obj,$(MEDIA_EGG)): private UTIL_FLAGS += -O2 -DNDEBUG -Ilib/media/nestegg/include
+ifeq ($(OS32_TARGET),x86-pc98)
+$(call media_obj,$(MEDIA_CORE) $(MEDIA_AC3)): private UTIL_FLAGS += -march=i486 -mtune=pentium2
+endif
 UTIL_OBJECTS := $(addprefix $(UTIL_OBJ)/,$(UTIL_SRC:.c=.o))
 $(UTIL_OBJ)/lib/sbase/%.o: private UTIL_FLAGS += -include userland/cmds/utils/compat.h
 $(addprefix $(UTIL_OBJ)/lib/sbase/,cmp.o cksum.o printf.o od.o): private UTIL_FLAGS += -include userland/cmds/utils/format.h
@@ -22,6 +44,14 @@ $(UTIL_DEST)/gunzip.elf: private UTIL_WRAP := --wrap=main
 $(UTIL_DEST)/gunzip.elf: $(UTIL_OBJ)/userland/cmds/utils/gunzip.o
 $(UTIL_DEST)/gzip.elf $(UTIL_DEST)/gunzip.elf: $(UTIL_OBJ)/lib/zlib/test/minigzip.o $(addprefix $(UTIL_OBJ)/,$(UTIL_ZLIB:.c=.o))
 $(UTIL_DEST)/nkf.elf: $(UTIL_OBJ)/lib/nkf/nkf.o $(UTIL_OBJ)/lib/nkf/utf8tbl.o
+MPLAY_LIBS := $(OS32_SDK)/crt/out.o $(addprefix $(OS32_SDK)/lib/,libos32cd.a libos32sndl.a libdrflac.a libos32gfx2.a libos32msg.a)
+$(UTIL_DEST)/mplay.elf: private UTIL_ARCHIVES := $(MPLAY_LIBS)
+$(UTIL_DEST)/mplay.elf: $(call media_obj,$(MPLAY_SRC)) $(MPLAY_LIBS)
+$(call media_obj,$(MEDIA_CMD)): $(messages)
+$(UTIL_OBJ)/userland/lib/media/formats.o: $(OUT)/media-patent.flags
+.PHONY: media-patent-force
+$(OUT)/media-patent.flags: media-patent-force
+	@mkdir -p $(@D); echo $(MEDIA_PATENT) | cmp -s - $@ || echo $(MEDIA_PATENT) > $@
 $(UTIL_DEST)/seq.elf $(UTIL_DEST)/printf.elf: private UTIL_FLOAT := -u _printf_float
 $(foreach name,$(UTIL_NAMES),$(eval $(UTIL_DEST)/$(name).elf: $(call cmd_crt,$(name)) $(call cmd_nano,$(name))))
 $(addsuffix .elf,$(UTIL_APPS)): $(UTIL_DEST)/%.elf: $(call sdk_value,SDK_TARGET_APP_LINK) $(sdk_rules)
