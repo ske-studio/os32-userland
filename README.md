@@ -1,6 +1,6 @@
 # OS32 userland
 
-OS32 のコマンドと man ページ、GUI アプリ。コマンド名は commands、GUI アプリ名は apps に記す。上流の出所・変更点は THIRD_PARTY.md、許諾原文は LICENSES/、lib/*/LICENSE と各ソースを参照。
+OS32 のコマンドと man ページ、GUI アプリ。コマンド名は配置先に合わせて `/bin` は commands、`/usr/bin` は usr-commands、GUI アプリ名は apps に記す。上流の出所・変更点は THIRD_PARTY.md、許諾原文は LICENSES/、lib/*/LICENSE と各ソースを参照。
 
 GNU Make、Python 3、対象の配布 SDK とクロスツールチェーンを用意する。
 SDK は [OS32 本体](https://github.com/ske-studio/os32-v3) で `make sdk` (出力 `build/sdk`)、

@@ -1,8 +1,8 @@
 OS32_TARGET ?= x86-pc98
 OUT ?= out/$(OS32_TARGET)
 RUST_APPS := $(file <apps)
-NAMES := $(file <commands)
-SHARED ?= $(filter-out mplay,$(NAMES))
+NAMES := $(file <commands) $(file <usr-commands)
+SHARED ?= $(filter-out mplay edit,$(NAMES))
 COMMANDS := $(filter $(basename $(wildcard *.c)),$(NAMES))
 ifeq ($(wildcard $(OS32_SDK)/rust/os32api/src/fe.rs),)
 $(error OS32_SDK is older than this tree: rebuild it with make sdk)
@@ -11,8 +11,7 @@ LIBS := libos32host.a libos32gfx2.a libos32msg.a
 IN_tar := lib/microtar/microtar.c
 CF_tar := -DMTAR_NO_STDIO -Ilib/microtar
 CF_microtar := $(CF_tar) -ffunction-sections -fdata-sections
-MK_imgview := --gfx
-MK_osriview := --gfx --cui-only
+MK_edit := --api 103 --heap 524288 --gfx
 MK_mplay := --api 130 --heap 524288 --gfx
 include $(OS32_SDK)/command.mk
 

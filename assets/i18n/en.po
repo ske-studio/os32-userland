@@ -246,56 +246,6 @@ msgid "info"
 msgstr "Error"
 
 #. max-cols: 80
-msgctxt "app:imgview"
-msgid "cancelled"
-msgstr "imgview: cancelled\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "display"
-msgstr "imgview: display error\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "link"
-msgstr "imgview: host link down\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "nic"
-msgstr "imgview: no host link (no NIC)\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "timeout"
-msgstr "imgview: host timeout\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "host"
-msgstr "imgview: host error\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "long"
-msgstr "imgview: source too long\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "missing"
-msgstr "imgview: source not found\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "image"
-msgstr "imgview: not an image\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "status"
-msgstr "imgview: host error %u\n"
-
-#. max-cols: 80
 msgctxt "app:man"
 msgid "pages"
 msgstr "\nAvailable manual pages:\n\n"
@@ -666,56 +616,6 @@ msgstr "imgconv: not an image\n"
 msgctxt "app:imgconv"
 msgid "status"
 msgstr "imgconv: host error %u\n"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "finished"
-msgstr "finished"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "cancelled"
-msgstr "cancelled"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "invalid"
-msgstr "invalid path or image"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "missing"
-msgstr "file not found"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "io"
-msgstr "I/O error"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "resources"
-msgstr "insufficient resources"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "unsupported"
-msgstr "display unsupported"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "busy"
-msgstr "display busy"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "retry"
-msgstr "try again"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "playback"
-msgstr "playback failed"
 
 #. max-cols: 16
 msgctxt "app:about"

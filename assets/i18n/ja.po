@@ -246,56 +246,6 @@ msgid "info"
 msgstr "エラー"
 
 #. max-cols: 80
-msgctxt "app:imgview"
-msgid "cancelled"
-msgstr "imgview: 取り消しました\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "display"
-msgstr "imgview: 表示エラー\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "link"
-msgstr "imgview: ホストとの接続が切れています\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "nic"
-msgstr "imgview: ホストに接続できません (NIC なし)\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "timeout"
-msgstr "imgview: ホストの応答が時間切れになりました\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "host"
-msgstr "imgview: ホストエラー\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "long"
-msgstr "imgview: 入力元の指定が長すぎます\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "missing"
-msgstr "imgview: 入力元が見つかりません\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "image"
-msgstr "imgview: 画像ではありません\n"
-
-#. max-cols: 80
-msgctxt "app:imgview"
-msgid "status"
-msgstr "imgview: ホストエラー %u\n"
-
-#. max-cols: 80
 msgctxt "app:man"
 msgid "pages"
 msgstr "\nマニュアル一覧:\n\n"
@@ -666,56 +616,6 @@ msgstr "imgconv: 画像ではありません\n"
 msgctxt "app:imgconv"
 msgid "status"
 msgstr "imgconv: ホストエラー %u\n"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "finished"
-msgstr "終了しました"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "cancelled"
-msgstr "取り消しました"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "invalid"
-msgstr "パスまたは画像が無効です"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "missing"
-msgstr "ファイルが見つかりません"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "io"
-msgstr "入出力エラー"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "resources"
-msgstr "資源が足りません"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "unsupported"
-msgstr "表示に対応していません"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "busy"
-msgstr "画面は使用中です"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "retry"
-msgstr "もう一度試してください"
-
-#. max-cols: 80
-msgctxt "app:osriview"
-msgid "playback"
-msgstr "再生できません"
 
 msgctxt "app:about"
 msgid "about"

@@ -18,6 +18,9 @@ $(UTIL_OBJ)/userland/lib/media/formats.o: private UTIL_FLAGS += -DMEDIA_PATENT=1
 endif
 MPLAY_SRC := $(MEDIA_CMD) $(MEDIA_CORE) $(MEDIA_PAT) $(MEDIA_CODEC) $(MEDIA_EGG)
 UTIL_SRC += $(MPLAY_SRC)
+EDIT_SRC := $(wildcard userland/cmds/edit/*.c)
+UTIL_SRC += $(EDIT_SRC)
+$(call media_obj,$(EDIT_SRC)): private UTIL_FLAGS += -O2 -Wall
 MEDIA_INC := $(addprefix -I,userland/lib/media $(addprefix lib/media/,pl_mpeg minimp3 ogg tremor nestegg/include ac3 aacdec h264bsd))
 $(call media_obj,$(MEDIA_CMD)): private UTIL_FLAGS += -Wall -Iuserland/lib/media -I$(OUT)/gen/i18n
 $(call media_obj,$(MEDIA_CORE) $(MEDIA_PAT)): private UTIL_FLAGS += -O2 -Wall $(MEDIA_INC)
@@ -49,6 +52,9 @@ $(UTIL_DEST)/mplay.elf: private UTIL_ARCHIVES := $(MPLAY_LIBS)
 $(UTIL_DEST)/mplay.elf: $(call media_obj,$(MPLAY_SRC)) $(MPLAY_LIBS)
 $(call media_obj,$(MEDIA_CMD)): $(messages)
 $(UTIL_OBJ)/userland/lib/media/formats.o: $(OUT)/media-patent.flags
+EDIT_LIBS := $(addprefix $(OS32_SDK)/lib/,libos32gfx2.a libos32math.a)
+$(UTIL_DEST)/edit.elf: private UTIL_ARCHIVES := $(EDIT_LIBS)
+$(UTIL_DEST)/edit.elf: $(call media_obj,$(EDIT_SRC)) $(EDIT_LIBS)
 .PHONY: media-patent-force
 $(OUT)/media-patent.flags: media-patent-force
 	@mkdir -p $(@D); echo $(MEDIA_PATENT) | cmp -s - $@ || echo $(MEDIA_PATENT) > $@
