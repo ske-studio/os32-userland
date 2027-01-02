@@ -35,7 +35,8 @@ static void transform(const float *x, int stride, Complex *z, const uint8_t *rev
         Complex v = {x[(2*n-1-2*k)*stride], x[2*k*stride]};
         z[reverse[k] >> (stride - 1)] = mul(v, tw[k]);
     }
-    for (int h = 1; h <= 16; h *= 4) {
+    for (int i = 0; i < n; i += 4) butterfly(z+i, 1, 0);
+    for (int h = 4; h <= 16; h *= 4) {
         int step = 32 / h;
         for (int i = 0; i < n; i += 4*h) {
             butterfly(z+i, h, 0);

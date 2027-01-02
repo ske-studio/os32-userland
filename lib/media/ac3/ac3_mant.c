@@ -20,7 +20,7 @@ static inline int dither(Ac3 *a)
 /* Align the next code to the sign bit. Only the tail needs a checked read. */
 static inline uint32_t aligned_code(const Ac3 *a, int pos, int bits, int checked)
 {
-    if (checked) return (uint32_t)read_bits(a, pos, bits) << (32 - bits);
+    if (checked) return read_aligned(a, pos, bits);
     return be32(a->data + (pos >> 3)) << (pos & 7);
 }
 

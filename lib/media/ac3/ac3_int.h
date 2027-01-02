@@ -30,7 +30,7 @@ struct Ac3 {
 };
 
 /* Up to 16 bits. A truncated block is rejected after parsing. */
-static inline int read_bits(const Ac3 *a, int pos, int n)
+static inline uint32_t read_aligned(const Ac3 *a, int pos, int n)
 {
     if (pos + n > a->bits) return 0;
     const uint8_t *p = a->data + (pos >> 3);
@@ -42,14 +42,14 @@ static inline int read_bits(const Ac3 *a, int pos, int n)
         if (left >= 2) v |= p[1] << 16;
         if (left == 3) v |= p[2] << 8;
     }
-    return (v << (pos & 7)) >> (32 - n);
+    return v << (pos & 7);
 }
 
 static inline int take(Ac3 *a, int n)
 {
     int pos = a->bit;
     a->bit += n;
-    return read_bits(a, pos, n);
+    return read_aligned(a, pos, n) >> (32 - n);
 }
 
 void ac3_bsi(Ac3 *a);
