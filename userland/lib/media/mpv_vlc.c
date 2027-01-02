@@ -126,14 +126,24 @@ int mpv_block(MpvBits *b, const MpvTable *coeff, const u8 *scan,
     if (b->bad) return 0;
     const u8 *p = b->p;
     u32 bit = b->pos, end = b->end;
+    /* mpv_expand marks the entire B-14 prefix 1 with -3. */
+    u32 b14 = coeff->first[128].value == -3 ? 1u << 31 : 0;
     for (;;) {
         /* One load covers at least 25 bits, enough for VLC + sign (17). */
         u32 bits = mpv_window(p, bit);
+        int level;
+        if ((bits & b14) && n && bit + 3 <= end) {
+            /* After the first coefficient: 10 ends the block, 11s is ±1. */
+            bit += 2;
+            if (!(bits & (1u << 30))) break;
+            level = 1 - 2 * ((bits >> 29) & 1);
+            bit++;
+            goto emit;
+        }
         int len;
         int code = mpv_lookup(coeff, bits, &len);
         if (len == 255 || bit + len > end) goto short_input;
         bit += len;
-        int level;
         if (code == -1) {
             /* Escape: run (6) and level (12 or 8 + optional 8) fit together.
                Advance only over complete fields, as in mpv_read. */
@@ -175,6 +185,7 @@ int mpv_block(MpvBits *b, const MpvTable *coeff, const u8 *scan,
             if ((int)(bits << len) < 0) level = -level;
             bit++;
         }
+emit:
         if (pos >= 64) goto invalid;
         words[n++] = GFX2_MPEG_WORD(scan[pos], level);
         pos++;
