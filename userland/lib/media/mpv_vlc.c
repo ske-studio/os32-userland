@@ -101,7 +101,7 @@ void mpv_expand(MpvVlc *vlc)
 }
 
 /* H.262 B-12, B-13. Beyond the short codes each extra one adds a bit. */
-int mpv_dc(MpvBits *b, int chroma)
+static int dc_size(MpvBits *b, int chroma)
 {
     static const u8 luma[] = {1, 2, 0, 3};
     int size = mpv_read(b, 2);
@@ -112,6 +112,43 @@ int mpv_dc(MpvBits *b, int chroma)
     } else if (size < 3) return size;
     while (size < 11 && mpv_read(b, 1)) size++;
     return size;
+}
+
+/* 上位 5 bit で幅 0〜2 の長さと差分 + 3 を引く。長い符号は連続する 1 を数える。 */
+int mpv_dc(MpvBits *b, int chroma)
+{
+    static const u8 prefix[2][32] = {
+        {0x32,0x32,0x32,0x32,0x34,0x34,0x34,0x34, 0x40,0x40,0x41,0x41,0x45,0x45,0x46,0x46,
+         0x33,0x33,0x33,0x33},
+        {0x23,0x23,0x23,0x23,0x23,0x23,0x23,0x23, 0x32,0x32,0x32,0x32,0x34,0x34,0x34,0x34,
+         0x40,0x40,0x41,0x41,0x45,0x45,0x46,0x46}
+    };
+    int size, v;
+    if (b->pos + 21 <= b->end) {
+        uint32_t bits = mpv_window(b->p, b->pos);
+        unsigned code = prefix[chroma][bits >> 27];
+        if (code) {
+            b->pos += code >> 4;
+            return (code & 15) - 3;
+        }
+        int len;
+        if (!chroma && bits < 0xc0000000u) {
+            len = size = 3; /* 101 */
+        } else {
+            /* 幅 11 は終端の 0 が無い。 */
+            int ones = __builtin_clz(~bits | (1u << (21 + !chroma)));
+            size = ones + 1 + !chroma;
+            len = ones + (size < 11);
+        }
+        b->pos += len + size;
+        v = (bits << len) >> (32 - size);
+    } else {
+        /* 末尾は読取り順を保ち、足りなければ同じ位置で bad にする。 */
+        size = dc_size(b, chroma);
+        if (!size) return 0;
+        v = mpv_read(b, size);
+    }
+    return v < (1 << (size - 1)) ? v + 1 - (1 << size) : v;
 }
 
 int mpv_block(MpvBits *b, const MpvTable *coeff, const u8 *scan,

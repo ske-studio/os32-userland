@@ -79,6 +79,7 @@ static inline __attribute__((always_inline)) int mpv_symbol(MpvBits *b, const Mp
     return value;
 }
 
+/* 符号付きの DC 差分を返す。 */
 int mpv_dc(MpvBits *b, int chroma);
 int mpv_block(MpvBits *b, const MpvTable *coeff, const u8 *scan,
               int mpeg1, int *dc, u32 *words);

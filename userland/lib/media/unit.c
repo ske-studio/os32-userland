@@ -1,17 +1,31 @@
 #include "media_int.h"
 
-/* A start code can straddle two words. Test the four possible starts
-   only in words containing a zero byte. */
+/* A start code can straddle two words. Visit candidate bytes in stream order. */
 u32 start_code(const u8 *p, u32 n, u32 i)
 {
-    while (i + 4 <= n) {
+    for (i += 4; i <= n; i += 4) {
         uint32_t v;
-        __builtin_memcpy(&v, p + i, 4);
-        if ((v - 0x01010101u) & ~v & 0x80808080u) {
-            for (u32 j = i; j < i + 4 && j + 4 <= n; j++)
-                if (!p[j] && !p[j+1] && p[j+2] == 1) return j;
+        __builtin_memcpy(&v, p + i - 4, 4);
+        uint32_t zeros = (v - 0x01010101u) & ~v & 0x80808080u;
+        if (zeros) {
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+            zeros = __builtin_bswap32(zeros);
+#endif
+            /* 00 が続く所と、次の語に続き得る最終 byte だけを見る。 */
+            zeros &= (zeros >> 8) | 0x80000000u;
+            while (zeros) {
+                u32 j = i - 4 + (__builtin_ctz(zeros) >> 3);
+                if (j + 4 > n) return n;
+                /* 借りによる余分な候補も、語をまたぐ接頭辞もここで確定。 */
+                uint32_t word;
+                __builtin_memcpy(&word, p + j, 4);
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+                word = __builtin_bswap32(word);
+#endif
+                if ((word & 0xffffff) == 0x010000) return j;
+                zeros &= zeros - 1;
+            }
         }
-        i += 4;
     }
     return n;
 }

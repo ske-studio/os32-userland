@@ -86,23 +86,27 @@ static void reset_dc(Mpv *d)
 
 static int blocks(Mpv *d, MpvBits *b, GFX2_MpegItem *it)
 {
-    int table = !it->pred && d->intra_vlc ? MPV_INTRA : MPV_COEFF;
-    for (int i = 0; i < 6; i++) {
-        if (!(it->cbp & (32 >> i))) continue;
-        int *dc = NULL;
-        if (!it->pred) {
-            dc = &d->dc[i < 4 ? 0 : i - 3];
-            int size = mpv_dc(b, i >= 4);
-            if (size) {
-                int v = mpv_read(b, size);
-                *dc += v < (1 << (size - 1)) ? v + 1 - (1 << size) : v;
-            }
+    u32 *next = d->next;
+    if (it->pred) {
+        for (u32 i = 0, mask = it->cbp; i < 6; i++, mask <<= 1) {
+            if (!(mask & 32)) continue;
+            int n = mpv_block(b, &d->vlc.table[MPV_COEFF], d->order, d->mpeg1, NULL, next);
+            if (!n) return 0;
+            it->n[i] = n;
+            next += n;
         }
-        int n = mpv_block(b, &d->vlc.table[table], d->order, d->mpeg1, dc, d->next);
-        if (!n) return 0;
-        it->n[i] = n;
-        d->next += n;
+    } else {
+        const MpvTable *table = &d->vlc.table[d->intra_vlc ? MPV_INTRA : MPV_COEFF];
+        for (int i = 0; i < 6; i++) {
+            int *dc = &d->dc[i < 4 ? 0 : i - 3];
+            *dc += mpv_dc(b, i >= 4);
+            int n = mpv_block(b, table, d->order, d->mpeg1, dc, next);
+            if (!n) return 0;
+            it->n[i] = n;
+            next += n;
+        }
     }
+    d->next = next;
     return 1;
 }
 
@@ -161,6 +165,13 @@ static void dual_prime(Mpv *d, GFX2_MpegItem *it, int x, int y, int dx, int dy)
 static void vectors(Mpv *d, MpvBits *b, Vector mv[2], int dir,
                     int pred, GFX2_MpegItem *it, int tap)
 {
+    if (pred == GFX2_MPEG_PRED_FRAME && it) {
+        int x = mpv_motion(b, &d->vlc.table[MPV_MOVE], d->fcode[dir][0], mv[0].x);
+        int y = mpv_motion(b, &d->vlc.table[MPV_MOVE], d->fcode[dir][1], mv[0].y);
+        mv[0] = mv[1] = (Vector){x, y};
+        it->tap[0][tap] = (GFX2_MpegTap){dir + 1, 0, x, y};
+        return;
+    }
     int dual = pred == GFX2_MPEG_PRED_DUAL_PRIME;
     int scale_y = !d->head.picture && pred != GFX2_MPEG_PRED_FRAME;
     int pair = pred == GFX2_MPEG_PRED_SPLIT16X8 || (scale_y && !dual);
@@ -243,9 +254,14 @@ static int slice(Mpv *d, MpvBits *b, u32 row)
                 if (flags & 16) d->scale = scale(d, b);
                 if (!flags || !d->scale) return 0;
             }
-            u32 at = d->count - start;
-            it->mbx = at % d->cols;
-            it->mby = at / d->cols;
+            if (d->mpeg1) {
+                u32 at = d->count - start;
+                it->mbx = at % d->cols;
+                it->mby = at / d->cols;
+            } else {
+                it->mbx = d->count - base;
+                it->mby = row;
+            }
             it->scale = d->scale;
             if (flags & 1) {
                 if (d->conceal) {
