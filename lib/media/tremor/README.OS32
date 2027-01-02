@@ -2,7 +2,7 @@ tremor (unmodified upstream files)
 https://gitlab.xiph.org/xiph/tremor/-/tree/820fb3237ea81af44c9cc468c8b4e20128e3e5ad
 License: BSD-3-Clause (see LICENSES/tremor.txt).
 
-Built into libtremor.a with -DHAVE_ALLOCA_H -Ilib/media/ogg -Ilib/media/tremor.
+Built into mplay (utils.mk) with -DHAVE_ALLOCA_H -Ilib/media/ogg -Ilib/media/tremor.
 
 SHA-256:
 bccde5bccd95e2f6765c78605e04205f34d2f270a7e8445034d7d1912d7960e0  asm_arm.h

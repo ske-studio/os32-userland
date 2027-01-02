@@ -2,7 +2,7 @@ libogg (unmodified upstream files)
 https://github.com/xiph/ogg/tree/06a5e0262cdc28aa4ae6797627a783b5010440f0
 License: BSD-3-Clause (see LICENSES/libogg.txt).
 
-Built into libtremor.a with -DHAVE_ALLOCA_H -Ilib/media/ogg -Ilib/media/tremor.
+Built into mplay (utils.mk) with -DHAVE_ALLOCA_H -Ilib/media/ogg -Ilib/media/tremor.
 src/ files are at the root, include/ogg/ under ogg/. OS32 supplies ogg/config_types.h.
 
 SHA-256:

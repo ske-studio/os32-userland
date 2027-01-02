@@ -19,7 +19,7 @@ endif
 MPLAY_SRC := $(MEDIA_CMD) $(MEDIA_CORE) $(MEDIA_PAT) $(MEDIA_CODEC) $(MEDIA_EGG)
 UTIL_SRC += $(MPLAY_SRC)
 MEDIA_INC := $(addprefix -I,userland/lib/media $(addprefix lib/media/,pl_mpeg minimp3 ogg tremor nestegg/include ac3 aacdec h264bsd))
-$(call media_obj,$(MEDIA_CMD)): private UTIL_FLAGS += -fcommon -Wall -Iuserland/lib/media -I$(OUT)/gen/i18n
+$(call media_obj,$(MEDIA_CMD)): private UTIL_FLAGS += -Wall -Iuserland/lib/media -I$(OUT)/gen/i18n
 $(call media_obj,$(MEDIA_CORE) $(MEDIA_PAT)): private UTIL_FLAGS += -O2 -Wall $(MEDIA_INC)
 $(call media_obj,$(MEDIA_CODEC)): private UTIL_FLAGS += -O2 -DHAVE_ALLOCA_H -Ilib/media/ogg -Ilib/media/tremor
 $(call media_obj,$(MEDIA_EGG)): private UTIL_FLAGS += -O2 -DNDEBUG -Ilib/media/nestegg/include
