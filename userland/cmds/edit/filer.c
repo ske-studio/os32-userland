@@ -61,7 +61,9 @@ int vz_filer_handle_key(int c) {
     } else if (kc == VK_DOWN || kd == 0x0E) { /* Down (スキャンコード or Ctrl-N) */
         if (vz.filer.cursor_idx < vz.filer.entry_count - 1) {
             vz.filer.cursor_idx++;
-            if (vz.filer.cursor_idx >= vz.filer.scroll_top + 23) vz.filer.scroll_top = vz.filer.cursor_idx - 22;
+            int rows = SCREEN_H - 2;
+            if (vz.filer.cursor_idx >= vz.filer.scroll_top + rows)
+                vz.filer.scroll_top = vz.filer.cursor_idx - rows + 1;
         }
         return 1;
     } else if (kd == 0x0D || kd == 0x0A) { /* Enter */

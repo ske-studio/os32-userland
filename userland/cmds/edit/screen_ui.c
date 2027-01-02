@@ -21,7 +21,7 @@ void su_draw_statusbar(TEXT* w)
     int i;
     int line_num, col_num;
     int status_y = w->tw_py - 1;
-    char buf[200];
+    char buf[LCONS_MAX_W + 1];
     int bp = 0;
     
     if (status_y < 0) status_y = 0;
@@ -82,7 +82,7 @@ void su_draw_statusbar(TEXT* w)
 }
 
 /*
- * ファンクションキーバー描画 (行24)
+ * ファンクションキーバー描画 (最下行)
  * "ファイル 窓換  文換  窓割  記憶 | 検索  置換  カット インサート ブロック"
  */
 void su_draw_funcbar(void)

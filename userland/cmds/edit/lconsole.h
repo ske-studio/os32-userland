@@ -7,9 +7,8 @@
 
 #include "os32api.h"
 
-/* コンソールサイズ */
-#define LCONS_W 80
-#define LCONS_H 25
+#define LCONS_MAX_W 240
+#define LCONS_MAX_H 75
 
 /* ====== 初期化とクリア ====== */
 int lcons_init(void);
