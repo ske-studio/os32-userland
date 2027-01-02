@@ -28,6 +28,7 @@ $(call media_obj,$(MEDIA_CODEC)): private UTIL_FLAGS += -O2 -DHAVE_ALLOCA_H -Ili
 $(call media_obj,$(MEDIA_EGG)): private UTIL_FLAGS += -O2 -DNDEBUG -Ilib/media/nestegg/include
 ifeq ($(OS32_TARGET),x86-pc98)
 $(call media_obj,$(MEDIA_CORE) $(MEDIA_AC3)): private UTIL_FLAGS += -march=i486 -mtune=pentium2
+$(call media_obj,userland/lib/media/mpv_vlc.c): private UTIL_FLAGS += -fomit-frame-pointer
 endif
 UTIL_OBJECTS := $(addprefix $(UTIL_OBJ)/,$(UTIL_SRC:.c=.o))
 $(UTIL_OBJ)/lib/sbase/%.o: private UTIL_FLAGS += -include userland/cmds/utils/compat.h
