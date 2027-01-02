@@ -103,7 +103,9 @@ typedef struct MVout {
         s64 pts[16];
     } mpv;
     GFX2_VideoAllocation up[3];
-    u8 up_i, hw, pump;
+    u8 up_i, hw, pump, pull;
+    signed char ready;
+    s64 ready_pts;
     u8 *line, *out;
     u16 *xmap;
 } MVout;
