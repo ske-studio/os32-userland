@@ -27,6 +27,7 @@ static int prepare(Media *m, const char *path)
     m->f.size = ((u64)st.st_size_hi << 32) | st.st_size_lo;
     m->f.fd = kapi->sys_open(path, O_RDONLY | KAPI_O_LARGEFILE);
     if (m->f.fd < 0) return OS32_ERR_IO;
+    m->f.unit = MIO_SOUND;
     u32 n = m->f.size < 4096 ? m->f.size : 4096;
     const u8 *p = mio_at(&m->f, 0, n);
     if (!p) return OS32_ERR_IO;
@@ -185,6 +186,7 @@ static int start_clock(Media *m)
 static void cue(Media *m)
 {
     m->peek = m->ao.hold = m->vi >= 0;
+    m->f.unit = m->vi >= 0 ? sizeof(m->f.buf) : MIO_SOUND;
 }
 
 int media_play(Media *m)

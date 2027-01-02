@@ -254,7 +254,7 @@ static int avi_index(Media *m)
     a->count = 0;
     for (pos = c.data; pos < c.next;) {
         u32 n = c.next - pos;
-        if (n > sizeof(f->buf)) n = sizeof(f->buf);
+        if (n > f->unit) n = f->unit;
         const u8 *p = mio_at(f, pos, n);
         if (!p) return 0;
         for (u32 j = 0; j < n; j += 16) {

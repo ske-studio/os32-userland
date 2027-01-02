@@ -10,9 +10,9 @@ static int read_at(Mio *f, u64 off, void *dst, u32 n)
 
 const u8 *mio_at(Mio *f, u64 off, u32 n)
 {
-    if (off > f->size || n > f->size - off || n > sizeof(f->buf)) return 0;
+    if (off > f->size || n > f->size - off || n > f->unit) return 0;
     if (off < f->base || off + n > f->base + f->len) {
-        u32 len = f->size - off < sizeof(f->buf) ? f->size - off : sizeof(f->buf);
+        u32 len = f->size - off < f->unit ? f->size - off : f->unit;
         if (f->pump && sndl_pump()) return NULL;
         f->len = 0;
         if (read_at(f, off, f->buf, len)) return 0;
@@ -35,7 +35,7 @@ int mio_copy(Mio *f, u64 off, void *dst, u32 n)
         n -= take;
     }
     while (n) {
-        u32 take = n < sizeof(f->buf) ? n : sizeof(f->buf);
+        u32 take = n < f->unit ? n : f->unit;
         if (read_at(f, off, p, take)) return OS32_ERR_IO;
         p += take;
         off += take;
@@ -50,7 +50,7 @@ u32 mpull_read(MPull *p, void *dst, u32 n)
     Mio *f = p->f;
     u32 done = 0;
     while (done < n && p->pos < f->size) {
-        u32 take = sizeof(f->buf);
+        u32 take = f->unit;
         if (p->pos >= f->base && p->pos < f->base + f->len)
             take = f->base + f->len - p->pos;
         if (take > n - done) take = n - done;

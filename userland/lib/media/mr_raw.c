@@ -168,7 +168,7 @@ static int video_rate(Mio *f, const MStream *s, unsigned long *rate)
     int picture = 0;
     for (u32 off = 0; off < limit;) {
         u32 n = limit - off;
-        if (n > sizeof(f->buf)) n = sizeof(f->buf);
+        if (n > f->unit) n = f->unit;
         const u8 *p = mio_at(f, base + off, n);
         if (!p) return OS32_ERR_IO;
         u32 end = off + n == limit ? n : n - 8;
@@ -278,7 +278,7 @@ static int raw_open(Media *m)
     }
     if (bounds(&m->f, &s->pos, &end)) return OS32_ERR_IO;
     u64 left = end - s->pos;
-    u32 n = left < sizeof(m->f.buf) ? left : sizeof(m->f.buf);
+    u32 n = left < m->f.unit ? left : m->f.unit;
     const u8 *p = mio_at(&m->f, s->pos, n);
     if (!p) return OS32_ERR_IO;
     mp3dec_frame_info_t f;
@@ -336,7 +336,7 @@ static int fill(Media *m, int want)
     MStream *s = &m->st[want];
     u64 left = m->f.size - s->pos;
     if (!left) return 2;
-    u32 n = left < sizeof(m->f.buf) ? left : sizeof(m->f.buf);
+    u32 n = left < m->f.unit ? left : m->f.unit;
     u8 *dst = mq_room(&s->q, n);
     if (!dst) {
         m->full = want;

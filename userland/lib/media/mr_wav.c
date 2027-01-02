@@ -76,7 +76,7 @@ static int fill(Media *m, int want)
     MStream *s = &m->st[want];
     u64 left = w->end - s->pos;
     if (!left) return 2;
-    u32 n = left < sizeof(m->f.buf) ? left : sizeof(m->f.buf);
+    u32 n = left < m->f.unit ? left : m->f.unit;
     u8 *dst = mq_room(&s->q, n);
     if (!dst) {
         m->full = want;

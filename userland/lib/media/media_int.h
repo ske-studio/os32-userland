@@ -18,12 +18,13 @@ typedef short s16;
 _Static_assert(MEDIA_CUE >= 1 && MEDIA_CUE <= MEDIA_PICS, "cue");
 #define MEDIA_AHEAD_MS 751u
 #define SHEET_FRAMES 1024u
-typedef struct { int fd; u64 size, base; u32 len; u8 pump; u8 buf[32768]; } Mio;                 /* 塊 1 つ */
+#define MIO_SOUND 32768u
+typedef struct { int fd; u64 size, base; u32 len, unit; u8 pump; u8 buf[131072]; } Mio;          /* 塊 1 つ。unit = 1 回に読む量 (絵を流す時は buf の全部、ほかは MIO_SOUND) */
 typedef struct { Mio *f; u64 pos; } MPull;
 u32 mpull_read(MPull *p, void *dst, u32 n);
 int mpull_seek(MPull *p, s64 off, int whence);
-const u8 *mio_at(Mio *f, u64 off, u32 n);              /* 頭を読む用。n ≤ 4096 が続いて見える。端にかかれば off から 32 KiB 読み直す。0 = ファイルの外・読めない */
-int       mio_copy(Mio *f, u64 off, void *dst, u32 n); /* 中身を運ぶ用。塊にある分は写し、残りは 32 KiB ずつ dst へ直に読む (間に sndl_pump)。0 / OS32_ERR_IO。数を読むのは mio_be32 など、バイトから組む関数 (整列を仮定しない) */
+const u8 *mio_at(Mio *f, u64 off, u32 n);              /* 頭を読む用。n ≤ 4096 が続いて見える。端にかかれば off から unit 読み直す。0 = ファイルの外・読めない */
+int       mio_copy(Mio *f, u64 off, void *dst, u32 n); /* 中身を運ぶ用。塊にある分は写し、残りは unit ずつ dst へ直に読む (間に sndl_pump)。0 / OS32_ERR_IO。数を読むのは mio_be32 など、バイトから組む関数 (整列を仮定しない) */
 typedef struct { u32 off, len; s64 pts; u64 pos; u8 key, ref, more, rsv; } MMark;       /* pts は µs、無ければ MP_NOPTS。pos = ファイルの位置 (PS・TS だけ)。more = 次の印へ続く (PS・TS の集め) */
 typedef struct { u8 *base; u32 cap, r, w; MMark *mk; u32 mcap, mr, mw; u8 eof; } MQueue;  /* 続いたバイト列 + 印。尻に入らない時は残りを頭へ詰める */
 void mq_finish(MQueue *q);
