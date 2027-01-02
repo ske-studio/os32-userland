@@ -1,7 +1,7 @@
 /* ======================================================================== */
 /*  TAIL.C -- 末尾N行表示                                                    */
 /*                                                                          */
-/*  Usage: tail [-n N] [FILE...]                                             */
+/*  Usage: tail [-n [+]N] [FILE...]                                          */
 /*  stdin からも読み取り可能 (パイプ対応)                                     */
 /*                                                                          */
 /* ======================================================================== */
@@ -13,7 +13,7 @@
 #include <stdlib.h>
 
 static KernelAPI *api;
-static int failed;
+static int failed, from_start;
 
 #define TAIL_BUF_SIZE 65536
 static char buf[TAIL_BUF_SIZE];
@@ -88,6 +88,21 @@ static int tail_pipe(int lines)
     return 0;
 }
 
+/* lines 行目から終わりまで。前の行は改行を数えて読み飛ばす。 */
+static int tail_from(int fd, int lines)
+{
+    int skip = lines - 1, n;
+    while ((n = api->sys_read(fd, buf, sizeof(buf))) > 0) {
+        char *p = buf, *end = buf + n, *newline;
+        while (skip > 0 && (newline = memchr(p, '\n', end - p))) {
+            p = newline + 1;
+            skip--;
+        }
+        if (skip <= 0) output(p - buf, n);
+    }
+    return n;
+}
+
 static void tail_input(const char *path, int lines)
 {
     int fd = path ? api->sys_open(path, KAPI_O_RDONLY | KAPI_O_LARGEFILE) : 0;
@@ -96,12 +111,17 @@ static void tail_input(const char *path, int lines)
         printf(fd == OS32_ERR_OVERFLOW ? os32_msg(M_TOO_LARGE) : os32_msg(M_MISSING), path);
         return;
     }
-    OS32_Off64 zero = {0}, end;
-    int rc = api->sys_lseek64(fd, &zero, SEEK_END, &end);
-    if (!rc)
-        rc = tail_file(fd, ((unsigned long long)end.hi << 32) | end.lo, lines);
-    else if (!path && rc == OS32_ERR_INVAL)
-        rc = tail_pipe(lines);
+    int rc;
+    if (from_start) {
+        rc = tail_from(fd, lines);
+    } else {
+        OS32_Off64 zero = {0}, end;
+        rc = api->sys_lseek64(fd, &zero, SEEK_END, &end);
+        if (!rc)
+            rc = tail_file(fd, ((unsigned long long)end.hi << 32) | end.lo, lines);
+        else if (!path && rc == OS32_ERR_INVAL)
+            rc = tail_pipe(lines);
+    }
     if (path) api->sys_close(fd);
     if (rc < 0) {
         printf(os32_msg(M_READ_FAILED), path ? path : "(stdin)");
@@ -120,8 +140,9 @@ int main(int argc, char **argv, KernelAPI *kapi)
     /* オプション解析 */
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-n") == 0 && i + 1 < argc) {
-            max_lines = atoi(argv[++i]);
-            if (max_lines <= 0) max_lines = 10;
+            from_start = argv[++i][0] == '+';
+            max_lines = atoi(argv[i]);
+            if (max_lines <= 0) max_lines = from_start ? 1 : 10;
             file_start = i + 1;
         } else if (argv[i][0] == '-' && argv[i][1] >= '0' && argv[i][1] <= '9') {
             max_lines = atoi(&argv[i][1]);
