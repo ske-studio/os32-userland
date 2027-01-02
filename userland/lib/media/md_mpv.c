@@ -20,7 +20,10 @@ typedef struct {
     u8 top_first, frame_only, conceal, nonlinear, intra_vlc;
     GFX2_MpegHead head;
     GFX2_MpegItem *item;
-    u32 *level, *next;
+    GFX2_MpegItem *own;
+    u32 *next, done;
+    u8 lent;
+    u32 level[512 + 384];
     u32 cols, rows, count;
     int type, scale, dc[3], fcode[2][2];
     u8 have, end, broken, nref, fwd, bwd, ret;
@@ -36,8 +39,8 @@ static void defaults(Mpv *d)
 static void mpv_close(void *ctx)
 {
     Mpv *d = ctx;
-    free(d->item);
-    free(d->level);
+    gfx2_mpeg_end();
+    free(d->own);
     free(d);
 }
 
@@ -49,13 +52,6 @@ static int mpv_open(Media *m, MStream *s, void **out)
     d->s = s;
     d->cols = (s->w + 15) / 16;
     d->rows = s->ilace ? 2 * ((s->h + 31) / 32) : (s->h + 15) / 16;
-    u32 n = d->cols * d->rows;
-    d->item = malloc(n * sizeof(*d->item));
-    d->level = malloc(n * 384 * sizeof(*d->level));
-    if (!d->item || !d->level) {
-        mpv_close(d);
-        return OS32_ERR_NOSPC;
-    }
     mpv_expand(&d->vlc);
     d->scan = (const u8 *)mpv_plm_tree(MPV_SCAN);
     d->mpeg1 = s->codec == MC_MPEG1;
@@ -180,6 +176,26 @@ static void vectors(Mpv *d, MpvBits *b, Vector mv[2], int dir,
     if (!pair) mv[1] = mv[0];
 }
 
+static int place(Mpv *d, Part *p, u32 bytes)       /* 絵の最初の slice で 1 回 */
+{
+    u32 n = d->cols * d->rows;
+    d->item = d->vo->dec == 1 && !p->head.picture ? gfx2_mpeg_begin(d->vo->g, n, bytes) : NULL;
+    d->lent = d->item != NULL;
+    if (d->lent) {
+        p->head.flags |= GFX2_MPEG_HEAD_LENT; d->next = d->level; d->done = 0;
+    } else {
+        if (!d->own && !(d->own = malloc(n * (sizeof(*d->own) + 384 * 4)))) return OS32_ERR_NOSPC;
+        d->item = d->own; d->next = (u32 *)(d->own + n);      /* 項目、続けて L */
+    }
+    memset(d->item, 0, n * sizeof(*d->item)); return 0;
+}
+
+static void add(Mpv *d)
+{
+    gfx2_mpeg_add(&d->part[0].head, d->item + d->done, d->count - d->done, d->level);
+    d->done = d->count; d->next = d->level;
+}
+
 static int slice(Mpv *d, MpvBits *b, u32 row)
 {
     int field = d->head.picture != 0;
@@ -259,6 +275,7 @@ static int slice(Mpv *d, MpvBits *b, u32 row)
             }
             if (b->bad || !blocks(d, b, it)) return 0;
             d->count++;
+            if (d->lent && d->next - d->level > 512) add(d);
         }
     } while (b->pos < b->end && mpv_peek(b, 23));
     return !b->bad;
@@ -283,7 +300,6 @@ static int mpv_put(void *ctx, const MUnit *u)
         d->end = 1;
         return 0;
     }
-    d->next = d->level;
     d->count = 0;
     d->type = 0;
     d->parts = 0;
@@ -313,12 +329,10 @@ static int mpv_put(void *ctx, const MUnit *u)
             } else if (d->type == MPV_I) d->broken = 0;
             if (d->broken || (!part && d->type == MPV_P && !d->nref) ||
                 (d->type == MPV_B && d->nref < 2)) return 0;
-            if (!part) memset(d->item, 0, d->cols * d->rows * sizeof(*d->item));
             part = &d->part[d->parts++];
             part->start = d->count;
             part->count = 0;
             part->type = d->type;
-            part->level = d->next;
             ready = 0;
             if (d->mpeg1) {
                 head1(d, b);
@@ -353,7 +367,12 @@ static int mpv_put(void *ctx, const MUnit *u)
             } else if (id == 5 || id == 9 || id == 10) return OS32_ERR_NOSYS;
         } else if (code <= 0xaf) {
             if (!ready || !d->type) goto broken;
-            if (!part->count) part->head = d->head;
+            if (!part->count) {
+                part->head = d->head;
+                int rc = d->parts == 1 ? place(d, part, u->n) : 0;
+                if (rc) return rc;
+                part->level = d->next;
+            }
             int rc = slice(d, b, code - 1);
             if (rc < 0) return rc;
             if (!rc) goto broken;
@@ -364,6 +383,7 @@ static int mpv_put(void *ctx, const MUnit *u)
         pos += (b->pos + 7) / 8;
     }
     if (d->count != d->cols * d->rows) goto broken;
+    if (d->lent) add(d);
     if (d->full[0] || d->full[1]) {
         for (u32 i = 0; i < d->count; i++) {
             for (int j = 0; j < 2; j++) {
