@@ -274,12 +274,42 @@ void vout_close(MVout *v)
     free(v->xmap);
 }
 
-static int decode_frames(MVout *v, u32 fw, u32 fh, int hw)
+static void pull_ops(MVout *v, int slot, int i, GFX2_Op ops[3])
 {
+    for (int k = 0; k < 3; k++) {
+        u32 w = k ? v->w / 2 : v->w, h = k ? v->h / 2 : v->h;
+        ops[k] = (GFX2_Op){
+            .op = GFX2_OP_COPY, .rop = 0xcc,
+            .src = v->fa[slot].frame.p[k].sid, .dst = v->up[i].frame.p[k].sid,
+            .sw = w, .sh = h, .dw = w, .dh = h
+        };
+    }
+}
+
+static int pull_send(MVout *v, int slot, int i)
+{
+    GFX2_Op ops[3];
+    u32 done, fence;
+    pull_ops(v, slot, i, ops);
+    return kapi->gfx2_submit(v->a, ops, 3, v->ag, &done, &fence);
+}
+
+static int decode_frames(MVout *v, u32 fw, u32 fh, u32 pool)
+{
+    int hw = pool == GFX2_POOL_VRAM;
     u32 fmt = hw ? GFX2_VIDEO_FMT_NV12 : GFX2_VIDEO_FMT_I420;
-    u32 pool = hw ? GFX2_POOL_VRAM : GFX2_POOL_SYSMEM;
     u32 n = 0;
-    while (n < MEDIA_FRAMES && !gfx2_video_create(v->a, v->ag, fmt, fw, fh, pool, &v->fa[n])) n++;
+    while (n < MEDIA_FRAMES && !gfx2_video_create(v->a, v->ag, fmt, fw, fh, pool, &v->fa[n])) {
+        n++;
+        if (n == 1 && pool == GFX2_POOL_GART) {
+            GFX2_Op ops[3];
+            u32 how;
+            pull_ops(v, 0, 0, ops);
+            for (int k = 0; k < 3; k++)
+                if (kapi->gfx2_check_actual(v->a, v->ag, &ops[k], &how) ||
+                    how != GFX2_HOW_HW) goto release;
+        }
+    }
     if (n == MEDIA_FRAMES) {
         if (!hw) return 1;
         v->blit = (GFX2_VideoBlitArgs){
@@ -288,6 +318,7 @@ static int decode_frames(MVout *v, u32 fw, u32 fh, int hw)
         };
         if (gfx2_video_blit(v->g, v->screen, &v->blit) == GFX2_HOW_HW) return 1;
     }
+release:
     while (n) gfx2_video_free(v->a, v->ag, &v->fa[--n]);
     return 0;
 }
@@ -317,7 +348,7 @@ int vout_open(MVout *v, GX *g, const MStream *s)
     GFX2_SessionInfo si;
     int sw, sh, rc;
     u32 colors;
-    *v = (MVout){.g = g, .w = s->w & ~1u, .h = s->h & ~1u};
+    *v = (MVout){.ready = -1, .g = g, .w = s->w & ~1u, .h = s->h & ~1u};
     if ((rc = gfx2_draw_screen(g, &screen)) ||
         (rc = gfx2_draw_ident(g, screen, &v->a, &v->ag, &v->sid, &v->sgen)) ||
         (rc = kapi->gfx2_session_info(v->a, &si)) ||
@@ -332,32 +363,38 @@ int vout_open(MVout *v, GX *g, const MStream *s)
     GXColor black = v->cpp == 1 ? (GXColor){GX_COLOR_INDEX,0} : (GXColor){GX_COLOR_ARGB,0xff000000};
     if ((rc = gfx2_draw_fill(screen, (GXRect){0,0,sw,sh}, black)) ||
         (rc = gfx2_draw_present(g, NULL))) return rc;
+    u32 fw = v->w, fh = v->h;
     if (s->codec == MC_MPEG1 || s->codec == MC_MPEG2) {
-        u32 fw = (s->w + 15) & ~15u;
-        u32 fh = s->ilace ? (s->h + 31) & ~31u : (s->h + 15) & ~15u;
+        fw = (s->w + 15) & ~15u;
+        fh = s->ilace ? (s->h + 31) & ~31u : (s->h + 15) & ~15u;
         GFX2_ExtCaps caps;
         v->screen = screen;
         v->mpv.codec = s->codec == MC_MPEG1 ? GFX2_VIDEO_MPEG1 : GFX2_VIDEO_MPEG2;
         if (!whole_start(v)) {
-            if (decode_frames(v, fw, fh, 1)) {
+            if (decode_frames(v, fw, fh, GFX2_POOL_VRAM)) {
                 v->dec = v->whole = 1;
                 return 0;
             }
             whole_close(v);
         }
         if (!kapi->gfx2_ext_caps(v->a, v->ag, GFX2_EXT_MPEG_BLOCK, &caps) &&
-            caps.now_hw && decode_frames(v, fw, fh, 1)) {
+            caps.now_hw && decode_frames(v, fw, fh, GFX2_POOL_VRAM)) {
             v->dec = 1;
             return 0;
         }
-        if (!decode_frames(v, fw, fh, 0)) return OS32_ERR_NOSPC;
-    } else {
-        if (!decode_frames(v, v->w, v->h, 0)) return OS32_ERR_NOSPC;
     }
-    v->dec = 2;
     v->hw = overlay_open(v, GFX2_VIDEO_FMT_NV12) ||
             overlay_open(v, GFX2_VIDEO_FMT_I420) ||
             overlay_open(v, GFX2_VIDEO_FMT_YUY2);
+    v->pull = v->hw && v->up[0].frame.fmt == GFX2_VIDEO_FMT_I420 &&
+              decode_frames(v, fw, fh, GFX2_POOL_GART);
+    while (!v->pull && !decode_frames(v, fw, fh, GFX2_POOL_SYSMEM)) {
+        if (!v->hw) return OS32_ERR_NOSPC;
+        /* 重ね合わせの分を空けて、帯で描く形でもう一度取る。 */
+        for (int i = 0; i < 3; i++) gfx2_video_free(v->a, v->ag, &v->up[i]);
+        v->hw = 0;
+    }
+    v->dec = 2;
     if (v->hw) {
         if (v->up[0].frame.fmt == GFX2_VIDEO_FMT_YUY2 && (rc = overlay_black(v)))
             vout_close(v);
@@ -457,6 +494,23 @@ int vout_show(MVout *v, int slot)
         v->blit.check = 0;
         int rc = gfx2_video_blit(v->g, v->screen, &v->blit);
         return rc < 0 ? rc : gfx2_draw_present(v->g, &v->target);
+    }
+    if (v->pull) {
+        int i = (v->up_i + 1) % 3;
+        int ready = v->ready == slot && v->ready_pts == v->pq[v->head].pts;
+        v->ready = -1;
+        int rc = ready ? 0 : pull_send(v, slot, i);
+        if (!rc) rc = overlay_set(v, i, 0);
+        if (rc) return rc;
+        v->up_i = i;
+        if (v->n >= 2) {
+            const MPic *next = &v->pq[(v->head + 1) % MEDIA_PICS];
+            rc = pull_send(v, next->slot, (i + 1) % 3);
+            if (rc) return rc;
+            v->ready = next->slot;
+            v->ready_pts = next->pts;
+        }
+        return 0;
     }
     MFrame locked = {0};
     int rc = 0, n = 0;
