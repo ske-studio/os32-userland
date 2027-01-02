@@ -102,8 +102,8 @@ int lcons_init(void) {
     for (a = 0; a < n; a++)
         if (!kapi->gfx2_screen_surface(a, 0, GFX2_ROLE_DRAW, &sid)) break;
     if (a >= n || kapi->gfx2_surface_desc(sid, &desc)) goto fail;
-    if (SCREEN_W <= 0 || SCREEN_W > LCONS_MAX_W || SCREEN_H <= 0 || SCREEN_H > LCONS_MAX_H ||
-        desc.w < SCREEN_W * 8 || desc.h < SCREEN_H * 16) goto fail;
+    SCREEN_W = desc.w / 8 < LCONS_MAX_W ? desc.w / 8 : LCONS_MAX_W;
+    SCREEN_H = desc.h / 16 < LCONS_MAX_H ? desc.h / 16 : LCONS_MAX_H;
     switch (desc.fmt) {
     case GFX2_FMT_PLANAR4:
     case GFX2_FMT_INDEX8: cpp = 1; break;

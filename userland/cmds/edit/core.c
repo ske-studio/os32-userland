@@ -19,13 +19,6 @@ int vz_screen_height = 25;
  * Initialize the editor's core memory and global state.
  */
 int vz_init(void) {
-    /* Get console size if possible */
-    if (kapi && kapi->console_get_size) {
-        kapi->console_get_size(&vz_screen_width, &vz_screen_height);
-        if (vz_screen_width <= 0) vz_screen_width = 80;
-        if (vz_screen_height <= 0) vz_screen_height = 25;
-    }
-
     /* Initialize the global state */
     vz.current_text = NULL;
     vz.clipboard_buf = NULL;
