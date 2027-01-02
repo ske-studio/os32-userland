@@ -294,8 +294,8 @@ static int decode_frames(MVout *v, u32 fw, u32 fh, int hw)
 
 static int band_rows(u32 pitch)
 {
-    int rows = 32768 / pitch;
-    return rows < 8 ? 8 : rows;
+    int rows = 6400 / pitch;
+    return rows < 4 ? 4 : rows;
 }
 
 int vout_target(const MStream *s, int sw, int sh, GXRect *target)
