@@ -2,7 +2,7 @@
  * lconsole.c - OS32 Logical Console (差分仮想VRAMレイヤー)
  *
  * テキストアプリ向けの汎用コンソールエンジン。
- * 論理VRAM (80x25セル) → KCGフォント描画による差分同期を提供。
+ * 論理VRAM → KCGフォント描画による差分同期を提供。
  * C89 compatible
  */
 
@@ -12,8 +12,8 @@
 #include <string.h>
 
 /* 1セル = 32bit: [31:16] 属性, [15:0] 文字コードまたはJIS */
-static unsigned int logical_vram[LCONS_H][LCONS_W];
-static unsigned int physical_vram[LCONS_H][LCONS_W];
+static unsigned int *logical_vram, *physical_vram;
+static void *band;
 
 /* ====== 属性→色変換テーブル (256エントリ) ====== */
 static LConsAttrMap attr_map[256];
@@ -44,17 +44,16 @@ int lcons_close(void) {
         draw_error = 1;
     /* 借用面もここで返す。 */
     if (gfx2_draw_close(display)) draw_error = 1;
+    os32_free(logical_vram);
     return draw_error;
 }
 
 void lcons_clear(void) {
-    int i, j;
-    for (i = 0; i < LCONS_H; i++) {
-        for (j = 0; j < LCONS_W; j++) {
-            /* 属性 0x07 (標準色)、文字 ' ' */
-            logical_vram[i][j] = ((unsigned int)0x07 << 16) | ' ';
-            physical_vram[i][j] = 0xFFFFFFFF; /* Force sync at next time */
-        }
+    int i;
+    for (i = 0; i < SCREEN_W * SCREEN_H; i++) {
+        /* 属性 0x07 (標準色)、文字 ' ' */
+        logical_vram[i] = ((unsigned int)0x07 << 16) | ' ';
+        physical_vram[i] = 0xFFFFFFFF; /* Force sync at next time */
     }
 }
 
@@ -95,7 +94,7 @@ int lcons_init(void) {
     unsigned long sid;
     GFX2_SurfaceDesc desc;
     GXColor black = {GX_COLOR_INDEX, 0};
-    int a, n, colors, i;
+    int a, n, colors, i, cells;
 
     if (gfx2_draw_enter(0, &display)) return -1;
     if (gfx2_draw_screen(display, &screen)) goto fail;
@@ -103,7 +102,8 @@ int lcons_init(void) {
     for (a = 0; a < n; a++)
         if (!kapi->gfx2_screen_surface(a, 0, GFX2_ROLE_DRAW, &sid)) break;
     if (a >= n || kapi->gfx2_surface_desc(sid, &desc)) goto fail;
-    if (desc.w < LCONS_W * 8 || desc.h < LCONS_H * 16) goto fail;
+    if (SCREEN_W <= 0 || SCREEN_W > LCONS_MAX_W || SCREEN_H <= 0 || SCREEN_H > LCONS_MAX_H ||
+        desc.w < SCREEN_W * 8 || desc.h < SCREEN_H * 16) goto fail;
     switch (desc.fmt) {
     case GFX2_FMT_PLANAR4:
     case GFX2_FMT_INDEX8: cpp = 1; break;
@@ -111,6 +111,13 @@ int lcons_init(void) {
     case GFX2_FMT_XRGB8888: cpp = 4; break;
     default: goto fail;
     }
+    /* 差分用の2面と、文字1行分の転送帯をまとめて確保する。 */
+    cells = SCREEN_W * SCREEN_H;
+    logical_vram = os32_malloc(2 * cells * sizeof(*logical_vram) + SCREEN_W * 8 * 16 * cpp);
+    if (!logical_vram) goto fail;
+    physical_vram = logical_vram + cells;
+    band = physical_vram + cells;
+
     colors = kapi->gfx2_palette_get(a, 0, 0, NULL);
     if (colors < 0) goto fail;
     if (colors >= 16) {
@@ -141,16 +148,16 @@ fail:
 /* ============================================================ */
 
 void lcons_putc(int x, int y, char ch, unsigned char attr) {
-    if (x >= 0 && x < LCONS_W && y >= 0 && y < LCONS_H) {
-        logical_vram[y][x] = ((unsigned int)attr << 16) | (unsigned char)ch;
+    if (x >= 0 && x < SCREEN_W && y >= 0 && y < SCREEN_H) {
+        logical_vram[y * SCREEN_W + x] = ((unsigned int)attr << 16) | (unsigned char)ch;
     }
 }
 
 void lcons_putkanji(int x, int y, unsigned short jis, unsigned char attr) {
-    if (x >= 0 && x < LCONS_W - 1 && y >= 0 && y < LCONS_H) {
-        logical_vram[y][x] = ((unsigned int)attr << 16) | jis;
+    if (x >= 0 && x < SCREEN_W - 1 && y >= 0 && y < SCREEN_H) {
+        logical_vram[y * SCREEN_W + x] = ((unsigned int)attr << 16) | jis;
         /* 漢字の右半分は 0xFFFF を入れて連結を示す */
-        logical_vram[y][x+1] = ((unsigned int)attr << 16) | 0xFFFF;
+        logical_vram[y * SCREEN_W + x + 1] = ((unsigned int)attr << 16) | 0xFFFF;
     }
 }
 
@@ -164,7 +171,7 @@ void lcons_fill_rect(int start_x, int start_y, int w, int h, char ch, unsigned c
 }
 
 void lcons_clear_line(int y, unsigned char attr) {
-    lcons_fill_rect(0, y, LCONS_W, 1, ' ', attr);
+    lcons_fill_rect(0, y, SCREEN_W, 1, ' ', attr);
 }
 
 /* ============================================================ */
@@ -247,11 +254,11 @@ static unsigned short sjis_to_jis(unsigned char hi, unsigned char lo)
 int lcons_put_string(int x, int y, const char *s, unsigned char attr)
 {
     const unsigned char *p = (const unsigned char *)s;
-    while (*p && x < LCONS_W) {
+    while (*p && x < SCREEN_W) {
         if ((*p >= 0x81 && *p <= 0x9F) || (*p >= 0xE0 && *p <= 0xFC)) {
             if (*(p+1) != '\0') {
                 u16 jis = sjis_to_jis(*p, *(p+1));
-                if (x + 1 < LCONS_W) {
+                if (x + 1 < SCREEN_W) {
                     lcons_putkanji(x, y, jis, attr);
                     x += 2;
                 } else {
@@ -289,7 +296,7 @@ int lcons_put_utf8_char(int x, int y, void *dec_ptr, unsigned char attr)
         } else {
             u16 jis = kapi->unicode_to_jis(dec->codepoint);
             if (jis != 0) {
-                if (x + 1 < LCONS_W) {
+                if (x + 1 < SCREEN_W) {
                     lcons_putkanji(x, y, jis, attr);
                     return 2;
                 } else {
@@ -309,7 +316,7 @@ int lcons_put_utf8_char(int x, int y, void *dec_ptr, unsigned char attr)
 int lcons_put_utf8_string(int x, int y, const char *utf8_str, unsigned char attr)
 {
     const unsigned char *p = (const unsigned char *)utf8_str;
-    while (*p && x < LCONS_W) {
+    while (*p && x < SCREEN_W) {
         utf8_decode_t dec = utf8_decode(p);
         x += lcons_put_utf8_char(x, y, &dec, attr);
         p += dec.bytes_used;
@@ -349,67 +356,66 @@ void lcons_draw_box(int x, int y, int w, int h, unsigned char attr) {
 /* ============================================================ */
 /* 変更行だけを借用面の形式で組み立て、下線を重ねて転送する。 */
 static int draw_row(int y) {
-    enum { WIDTH = LCONS_W * 8 };
-    static union {
-        u8 index[16 * WIDTH];
-        u16 narrow[16 * WIDTH];
-        u32 wide[16 * WIDTH];
-    } band;
+    int width = SCREEN_W * 8;
+    const unsigned int *line = logical_vram + y * SCREEN_W;
     int x, row, col;
-    for (x = 0; x < LCONS_W; x++) {
-        unsigned int cell = logical_vram[y][x];
+    for (x = 0; x < SCREEN_W; x++) {
+        unsigned int cell = line[x];
         LConsAttrMap attr = attr_map[cell >> 16];
         u16 code = cell & 0xffff;
         u8 bits[32] = {0};
         int cells = 1;
         int stride = 1;
-        if (code > 0xff && code != 0xffff && x + 1 < LCONS_W) {
+        if (code > 0xff && code != 0xffff && x + 1 < SCREEN_W) {
             kapi->kcg_read_kanji(code, bits);
             /* 枠が右半分を上書きしても漢字の字形は各行 2 バイト。 */
             stride = 2;
-            if ((logical_vram[y][x + 1] & 0xffff) == 0xffff) cells = 2;
+            if ((line[x + 1] & 0xffff) == 0xffff) cells = 2;
         } else if (code && code < 0x100 && code != ' ') {
             kapi->kcg_read_ank(code, bits);
         }
         for (row = 0; row < 16; row++) {
-            int pos = row * WIDTH + x * 8;
+            int pos = row * width + x * 8;
             for (col = 0; col < cells * 8; col++, pos++) {
                 int ink = bits[row * stride + col / 8] & (0x80 >> (col & 7));
                 unsigned int pixel;
                 if (row == 15 && cursor_visible && y == cursor_y && x + col / 8 == cursor_x)
                     ink = 1;
                 pixel = pixels[ink ? attr.fg : attr.bg];
-                if (cpp == 1) band.index[pos] = pixel;
-                else if (cpp == 2) band.narrow[pos] = pixel;
-                else band.wide[pos] = pixel;
+                if (cpp == 1) ((u8 *)band)[pos] = pixel;
+                else if (cpp == 2) ((u16 *)band)[pos] = pixel;
+                else ((u32 *)band)[pos] = pixel;
             }
         }
         x += cells - 1;
     }
-    return gfx2_draw_put(screen, (GXRect){0, y * 16, WIDTH, 16}, &band, WIDTH * cpp);
+    return gfx2_draw_put(screen, (GXRect){0, y * 16, width, 16}, band, width * cpp);
 }
 
 void lcons_sync_vram(void) {
     static int first_frame = 1;
-    int y, top = LCONS_H, bottom = 0;
+    int y, top = SCREEN_H, bottom = 0;
+    size_t row_bytes = SCREEN_W * sizeof(*logical_vram);
     GXRect area;
     if (draw_error) return;
-    for (y = 0; y < LCONS_H; y++) {
+    for (y = 0; y < SCREEN_H; y++) {
+        unsigned int *logical = logical_vram + y * SCREEN_W;
+        unsigned int *physical = physical_vram + y * SCREEN_W;
         if ((!cursor_visible || cursor_y != y) &&
-            !memcmp(logical_vram[y], physical_vram[y], sizeof(logical_vram[y]))) continue;
+            !memcmp(logical, physical, row_bytes)) continue;
         if (draw_row(y)) {
             draw_error = 1;
             return;
         }
         if (y < top) top = y;
         bottom = y + 1;
-        memcpy(physical_vram[y], logical_vram[y], sizeof(logical_vram[y]));
+        memcpy(physical, logical, row_bytes);
         /* 次の同期で移動前の下線を消す。 */
-        if (cursor_visible && cursor_y == y) physical_vram[y][0] = 0xffffffff;
+        if (cursor_visible && cursor_y == y) physical[0] = 0xffffffff;
     }
-    if (top == LCONS_H) return;
-    area = (GXRect){0, top * 16, LCONS_W * 8, (bottom - top) * 16};
-    /* 初回は 640×400 の外の黒い余白も表示する。 */
+    if (top == SCREEN_H) return;
+    area = (GXRect){0, top * 16, SCREEN_W * 8, (bottom - top) * 16};
+    /* 初回は文字領域の外の黒い余白も表示する。 */
     if (gfx2_draw_present(display, first_frame ? NULL : &area)) draw_error = 1;
     first_frame = 0;
 }

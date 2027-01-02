@@ -35,8 +35,8 @@ void te_init_buffer(TEXT* w)
     w->lnumb = 1;               /* 行番号は1から */
 
     /* ウインドウサイズデフォルト */
-    if (w->tw_sx == 0) w->tw_sx = 80;
-    if (w->tw_sy == 0) w->tw_sy = 23;
+    if (w->tw_sx == 0) w->tw_sx = SCREEN_W;
+    if (w->tw_sy == 0) w->tw_sy = SCREEN_H - 2;
 
     /* ブロック操作状態 */
     w->tblock_start = -1;
