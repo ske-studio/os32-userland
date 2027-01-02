@@ -132,10 +132,15 @@ int mpv_block(MpvBits *b, const MpvTable *coeff, const u8 *scan,
         /* One load covers at least 25 bits, enough for VLC + sign (17). */
         u32 bits = mpv_window(p, bit);
         int level;
-        if ((bits & b14) && n && bit + 3 <= end) {
+        if ((bits & b14) && n) {
             /* After the first coefficient: 10 ends the block, 11s is ±1. */
+            if (bit + 2 > end) {
+                bit = end;
+                goto short_input;
+            }
             bit += 2;
             if (!(bits & (1u << 30))) break;
+            if (bit == end) goto short_input;
             level = 1 - 2 * ((bits >> 29) & 1);
             bit++;
             goto emit;
@@ -170,14 +175,7 @@ int mpv_block(MpvBits *b, const MpvTable *coeff, const u8 *scan,
             if (code <= 0) {
                 if (!code) goto invalid;
                 if (code == -2) break;
-                /* B-14: first coefficient 1s, otherwise 10 (end) or 11s. */
-                if (n) {
-                    if (bit == end) goto short_input;
-                    bit++;
-                    if ((int)(bits << len) >= 0) break;
-                    len++;
-                }
-                code = 1;
+                code = 1; /* B-14: first coefficient 1s. */
             }
             if (bit == end) goto short_input;
             pos += code >> 8;
