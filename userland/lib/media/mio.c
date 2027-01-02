@@ -40,6 +40,12 @@ int mio_copy(Mio *f, u64 off, void *dst, u32 n)
     }
     while (n) {
         u32 take = n < f->unit ? n : f->unit;
+        if (take == n && off == f->base + f->len) {            /* 続きの塊は、先に読み始めた分から取る */
+            const u8 *src = mio_at(f, off, n);
+            if (!src) return OS32_ERR_IO;
+            memcpy(p, src, n);
+            return 0;
+        }
         if (f->pump && sndl_pump()) return OS32_ERR_IO;
         if (read_at(f, off, p, take)) return OS32_ERR_IO;
         p += take;
