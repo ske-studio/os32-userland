@@ -36,11 +36,11 @@ int mio_copy(Mio *f, u64 off, void *dst, u32 n)
     }
     while (n) {
         u32 take = n < f->unit ? n : f->unit;
+        if (f->pump && sndl_pump()) return OS32_ERR_IO;
         if (read_at(f, off, p, take)) return OS32_ERR_IO;
         p += take;
         off += take;
         n -= take;
-        if (n && f->pump && sndl_pump()) return OS32_ERR_IO;
     }
     return 0;
 }
