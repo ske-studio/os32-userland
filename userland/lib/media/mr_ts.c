@@ -210,7 +210,7 @@ static int ts_open(Media *m)
     Ps *ps = &ts->ps;
     ps->base = ps->drop = MP_NOPTS;
     u64 size = m->f.size, lim = size < MEDIA_KEYSPAN ? size : MEDIA_KEYSPAN;
-    ts->size = ts_sync(m->f.buf, m->f.len < 4096 ? m->f.len : 4096, &ts->lead);
+    ts->size = ts_sync(m->f.buf[m->f.cur], m->f.len < 4096 ? m->f.len : 4096, &ts->lead);
     if (!ts->size) return OS32_ERR_IO;
     Track tracks[34], *fallback[2] = {0};
     int count = ts_tables(m, lim, tracks);

@@ -12,14 +12,18 @@ const u8 *mio_at(Mio *f, u64 off, u32 n)
 {
     if (off > f->size || n > f->size - off || n > f->unit) return 0;
     if (off < f->base || off + n > f->base + f->len) {
-        u32 len = f->size - off < f->unit ? f->size - off : f->unit;
+        u64 end = f->base + f->len, at = (off & 4095) + n <= f->unit ? off & ~4095ull : off;
+        u32 len = f->size - at < f->unit ? f->size - at : f->unit;
         if (f->pump && sndl_pump()) return NULL;
         f->len = 0;
-        if (read_at(f, off, f->buf, len)) return 0;
-        f->base = off;
+        f->cur ^= 1;
+        if (read_at(f, at, f->buf[f->cur], len)) return 0;
+        f->base = at;
         f->len = len;
+        if (at == end && f->size - at - len >= f->unit)        /* 続けて読んでいる時だけ、次を投げる */
+            kapi->sys_read_ahead(f->fd, f->buf[f->cur ^ 1], f->unit);
     }
-    return f->buf + (off - f->base);
+    return f->buf[f->cur] + (off - f->base);
 }
 
 int mio_copy(Mio *f, u64 off, void *dst, u32 n)
@@ -29,7 +33,7 @@ int mio_copy(Mio *f, u64 off, void *dst, u32 n)
     if (off >= f->base && off < f->base + f->len) {
         u32 take = f->base + f->len - off;
         if (take > n) take = n;
-        memcpy(p, f->buf + (off - f->base), take);
+        memcpy(p, f->buf[f->cur] + (off - f->base), take);
         p += take;
         off += take;
         n -= take;

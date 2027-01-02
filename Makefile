@@ -12,7 +12,7 @@ IN_tar := lib/microtar/microtar.c
 CF_tar := -DMTAR_NO_STDIO -Ilib/microtar
 CF_microtar := $(CF_tar) -ffunction-sections -fdata-sections
 MK_edit := --api 103 --heap 524288 --gfx
-MK_mplay := --api 130 --heap 524288 --gfx
+MK_mplay := --api 132 --heap 524288 --gfx
 include $(OS32_SDK)/command.mk
 
 UTIL_NAMES := $(filter-out $(COMMANDS),$(NAMES))

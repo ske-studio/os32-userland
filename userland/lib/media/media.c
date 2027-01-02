@@ -186,7 +186,7 @@ static int start_clock(Media *m)
 static void cue(Media *m)
 {
     m->peek = m->ao.hold = m->vi >= 0;
-    m->f.unit = m->vi >= 0 && m->info.bitrate > MIO_RATE ? sizeof(m->f.buf) : MIO_SMALL;
+    m->f.unit = m->vi >= 0 && m->info.bitrate > MIO_RATE ? sizeof(m->f.buf[0]) : MIO_SMALL;
 }
 
 int media_play(Media *m)
