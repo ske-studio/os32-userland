@@ -255,7 +255,7 @@ static void vz_run_loop(void)
 
             if (vz.help_active) {
                 vz.help_active = 0;
-                set_notification("\x83\x77\x83\x8B\x83\x76\x82\xF0\x95\xC2\x82\xB6\x82\xDC\x82\xB5\x82\xBD\x81\x42"); /* ヘルプを閉じました。 */
+                set_notification("ヘルプを閉じました。");
                 su_redraw_screen();
                 continue;
             }
